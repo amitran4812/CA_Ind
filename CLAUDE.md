@@ -19,6 +19,7 @@ When someone opens this repository and asks about their tax, act as the agent in
 
 - `app/` is the browser app. `python3 app/build.py FOLDER` gathers it with the rules, example and skill files that it shares with the rest of the repository. The live copy is https://claude.ai/artifact/7oPr9fuF2JtLbu4GmZRNxp; update that artifact rather than creating a new one.
 - `app/questions.js` holds the questions, their order, field labels and the plain-language meanings. Add new wording there, in simple words for someone new to tax.
+- `app/portal.js` holds the year-round entries (I invested, sold, got income, paid tax), the activity list and the tax at the end of each month. It writes to the normal profile fields. `tests/test_app_portal.py` covers it.
 - `app/upload.js` combines uploaded payslips, tax sheets, Form 16 and returns into one year. Claude only copies figures from each file; the adding up and the estimates for missing months are done here. `tests/test_app_upload.py` covers it.
 - `app/engine.js` repeats `tax_engine` in JavaScript. Change both together; `tests/test_app_engine.py` fails if they disagree. It needs Node.
 - People's saved figures use the profile format, so keep old field names working.

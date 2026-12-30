@@ -249,7 +249,7 @@ function sellNow() {
 }
 
 // ---------- Result pieces ----------
-const table = (head, rows, cls = "stack") => `<div class="${cls === "scroll" ? "scroll" : ""}"><table class="${cls}"><thead><tr>${head.map(h => `<th class="${h[0] === ">" ? "n" : ""}">${h.replace(/^>/, "")}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr class="${r.sum ? "sum" : ""}">${(r.cells || r).map((c, i) => `<td data-l="${head[i].replace(/^>/, "")}" class="${head[i][0] === ">" ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const table = (head, rows, cls = "stack") => `<div class="${cls === "scroll" ? "scroll" : "wide"}"><table class="${cls}"><thead><tr>${head.map(h => `<th class="${h[0] === ">" ? "n" : ""}">${h.replace(/^>/, "")}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr class="${r.sum ? "sum" : ""}">${(r.cells || r).map((c, i) => `<td data-l="${head[i].replace(/^>/, "")}" class="${head[i][0] === ">" ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 function checks() {
   const w = [...(res ? Slips.doubled(S.profile, res.facts.vests).map(o => `The shares taxed in ${monthName(o.date.slice(0, 7))} are counted twice: from your payslip and from your RSU entry. Remove one of them.`) : []), ...problems.map(([k, i, t]) => `${SECTION[k]}${LIST[k] && (S.profile[k] || []).length > 1 ? ` ${i + 1}` : ""}: ${t}`), ...(res?.facts.warnings || [])];
   return (error ? `<div class="warn"><b class="need">The result cannot be calculated yet.</b><p>${esc(error)}</p></div>` : "") + (w.length ? `<div class="warn"><b>Worth checking</b><ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
@@ -354,8 +354,89 @@ function hello() {
 function menu() {
   const d = $("#pop"), n = callName();
   d.innerHTML = `<div class="menu"><h2>${n ? esc(n) : "Your account"}</h2><p class="note">${me.state === "in" ? `Signed in with your Claude account${me.name ? ` (${esc(me.name)})` : ""}. ${blocked ? "Your access does not let you save here." : "Your answers are saved to this account. Anyone else who opens the app uses their own account and cannot see yours."}` : me.state === "wait" ? "Checking your sign-in." : "You are not signed in. Sign in to claude.ai and open this page again to save your answers."}</p><p id="menu-status">${esc($("#saved").textContent)}</p>
-    <button type="button" class="soft" data-do="rename">Change name or regime</button><a class="button soft" href="#words">Tax words explained</a><a class="button soft" href="#data">My data</a><a class="button soft" href="#skills">How the agent works</a><button type="button" class="quiet" data-do="close-pop">Close</button></div>`;
+    <button type="button" class="soft" data-do="rename">Change name or regime</button><a class="button soft" href="#words">Tax words explained</a><a class="button soft" href="#data">My data</a><a class="button soft" href="#activity">My activity</a><a class="button soft" href="#skills">How the agent works</a><button type="button" class="soft" data-do="start-over">Start over</button><button type="button" class="quiet" data-do="close-pop">Close</button></div>`;
   d.showModal();
+}
+
+// ---------- The portal: quick entries, activity and month-end tax ----------
+const QUICK = { invest: ["I invested", "#2fe0b0", "invest"], sell: ["I sold something", "#ff9ad5", "shares"], income: ["I got income", "#ffd02f", "pay"], tax: ["I paid tax", "#6fe7e7", "taxpaid"] };
+let quick = null, picked = "";
+const quickTiles = () => `<div class="quick">${Object.entries(QUICK).map(([k, [t, c, i]]) => `<button type="button" data-do="quick" data-k="${k}" style="--c:${c}">${icon(i)}<b>${t}</b></button>`).join("")}</div>`;
+const quickFields = () => Portal.fields(quick.kind, quick.v, S.profile, res?.facts.vests);
+function quickInput(f) {
+  const id = "q-" + f.k, v = quick.v[f.k];
+  const c = f.t === "select" ? `<select id="${id}" data-q="${f.k}"><option value="">Choose</option>${f.options.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>` : `<input id="${id}" data-q="${f.k}" data-t="${f.t}" autocomplete="off" ${f.t === "date" ? 'type="date"' : f.t === "num" ? 'inputmode="decimal"' : ""} value="${esc(f.t === "num" ? show(v) : v)}">`;
+  return `<div class="field"><div class="top"><label for="${id}">${esc(f.label)}</label></div>${c}${f.hint ? `<small id="${id}-h">${esc(f.hint)}</small>` : ""}</div>`;
+}
+function quickForm(focus) {
+  const d = $("#pop");
+  d.innerHTML = `<form id="quick"><h2>${QUICK[quick.kind][0]}</h2><div class="grid">${quickFields().map(quickInput).join("")}</div>${quick.kind === "income" ? `<p class="note">Salary goes under <a href="#salary">Salary</a>, or upload the payslip.</p>` : ""}<p class="live" id="q-out" aria-live="polite">${quickSays()}</p><p class="need" id="q-err" role="alert"></p><div class="row"><button class="go">Save</button><button type="button" class="quiet" data-do="close-pop">Cancel</button></div></form>`;
+  if (!d.open) d.showModal();
+  if (focus) document.getElementById(focus)?.focus();
+}
+// What this entry would do to the tax, before it is saved.
+function quickSays() {
+  try {
+    const p = clone(S.profile), where = Portal.apply(p, quick.kind, quick.v, res?.facts.vests), was = S, old = res ? due() : 0;
+    let now, g;
+    S = { ...S, profile: p }; try { const old = problems.map(String); calc(); if (!res || newProblem(old)) throw new Error(error); now = due(); g = where === "capital_gains" ? Portal.events({ capital_gains: [p.capital_gains.at(-1)] }, null, rules, today())[0] : null; } finally { S = was; calc(); change = 0; }
+    const d = now - old;
+    return `${g ? `${esc(g.tag)} of <b>${inr(Math.abs(g.gain))}</b>. ` : ""}${quick.kind === "tax" ? "This lowers what you still have to pay." : d > 0 ? `This adds about <b>${inr(d)}</b> to your tax for the year.` : d < 0 ? `This lowers your tax for the year by about <b>${inr(-d)}</b>.` : "This does not change your tax for the year."}`;
+  } catch { return ""; }
+}
+$("#pop").addEventListener("input", e => {
+  const t = e.target, k = t.dataset.q;
+  if (!k || !quick) return;
+  if (t.tagName === "SELECT") {
+    const keep = k === "what" ? { date: quick.v.date, amount: quick.v.amount } : quick.v;
+    quick.v = { ...keep, [k]: t.value || undefined }; return quickForm(t.id);
+  }
+  quick.v[k] = t.dataset.t === "num" ? readNumber(t) : t.value.trim() || undefined;
+  if (k === "date") for (const f of quickFields()) { const h = $(`#q-${f.k}-h`); if (h && f.hint) h.textContent = f.hint; }
+  $("#q-err").textContent = ""; $("#q-out").innerHTML = quickSays();
+});
+const newProblem = old => problems.find(x => x[0] !== "person" && !old.includes(String(x)))?.[2];
+function quickSave() {
+  const p = clone(S.profile);
+  try {
+    const where = Portal.apply(p, quick.kind, quick.v, res?.facts.vests), was = S, old = problems.map(String);
+    S = { ...S, profile: p }; calc(); const bad = !res && error || newProblem(old); S = was; calc();
+    if (bad) throw new Error(bad);
+    remember(); S.profile = p; const day = quick.v.date; quick = null; $("#pop").close(); if (day && MONTHS.includes(day.slice(0, 7)) && day <= today()) picked = day.slice(0, 7);
+    after(); notice(where === "deductions" ? "Saved. It was added to your deductions for the year." : "Saved to your activity.", true);
+  } catch (e) { $("#q-err").textContent = e.message; }
+}
+const COLOR = { Invested: "#2fe0b0", Sold: "#ff9ad5", Income: "#ffd02f", "Tax paid": "#6fe7e7" };
+function activity(limit) {
+  const all = Portal.events(S.profile, res, rules, today()), list = all.slice(0, limit), groups = [];
+  for (const e of list) { const m = e.date ? e.date.slice(0, 7) : "", g = groups.at(-1); if (g?.m === m) g.e.push(e); else groups.push({ m, e: [e] }); }
+  const title = m => m ? dateName(m + "-15").replace(/^\d+ /, "") : "No date";
+  return !all.length ? `<p>Nothing yet. Use the buttons above whenever you invest, sell or earn something.</p>` : `${groups.map(g => `<h4>${title(g.m)}</h4><ul class="log">${g.e.map(e => `<li><span class="pill" style="background:${COLOR[e.kind]}">${e.kind}</span><div><b>${esc(e.title)}</b><small>${e.date ? dateName(e.date) : ""}${e.tag ? `${e.date ? ". " : ""}${esc(e.tag)} ${inr(Math.abs(e.gain))}` : ""}</small></div><strong>${inr(e.amount)}</strong><span class="row"><a class="button quiet" href="#${e.page}" aria-label="Edit ${esc(e.title)}">Edit</a>${e.k ? `<button type="button" class="quiet red" data-do="log-remove" data-k="${e.k}" data-i="${e.i}" aria-label="Delete ${esc(e.title)}">Delete</button>` : ""}</span></li>`).join("")}</ul>`).join("")}${all.length > list.length ? `<div><a class="button soft" href="#activity">See all ${all.length} entries</a></div>` : ""}`;
+}
+const allMonths = () => { try { return Portal.months(usable()[0], rules, res.regime); } catch { return null; } };
+function monthCard() {
+  const list = res && allMonths(), now = today().slice(0, 7);
+  if (!list) return "";
+  if (!MONTHS.includes(picked)) picked = MONTHS.includes(now) ? now : MONTHS.at(-1);
+  const i = MONTHS.indexOf(picked), x = list[i], open = picked === now, later = picked > now, row = (t, v, s = "") => `<div><dt>${t}</dt><dd>${inr(v)}</dd>${s ? `<dd class="sub">${s}</dd>` : ""}</div>`;
+  return `<section class="card" id="month"><header><h3>${monthName(picked)}${open ? ", so far" : later ? ", forecast" : ""}</h3><span class="row"><button type="button" class="soft" id="m-prev" data-do="month" data-m="${MONTHS[i - 1] || ""}" ${i ? "" : "disabled"} aria-label="Previous month">Back</button><button type="button" class="soft" id="m-next" data-do="month" data-m="${MONTHS[i + 1] || ""}" ${i < 11 ? "" : "disabled"} aria-label="Next month">Next</button></span></header>
+    <dl class="facts">${row("You received this month", x.company + x.other, x.gains ? `Plus ${x.gains < 0 ? "a loss" : "gains"} of ${inr(Math.abs(x.gains))} from sales` : "")}${row("Tax this month added", x.added)}${row("Tax on April to " + monthName(picked).split(" ")[0], x.tax, `${inr(x.paid)} already cut or paid`)}${row("Tax for the full year", due(), "Forecast to March 2027")}</dl>
+    <p>${x.aside ? `If the year ended ${open ? "this month" : "here"}, you would still owe <b>${inr(x.aside)}</b>. Your company usually cuts its share from salary.` : "The tax cut so far covers your income up to here."}</p><div><a class="button soft" href="#monthly">See all 12 months</a></div></section>`;
+}
+function monthTaxTable() {
+  const list = allMonths(), now = today().slice(0, 7);
+  return !list ? "" : `<section class="card"><h3>Tax at the end of each month</h3>${table(["Month", ">Received", ">Gain or loss on sales", ">Tax this month added", ">Tax so far", ">Cut or paid so far"], list.map(x => [monthName(x.m) + (x.m > now ? " (forecast)" : ""), inr(x.company + x.other), inr(x.gains), inr(x.added), inr(x.tax), inr(x.paid)]))}<p class="note">Early months add little because the first part of a year's income is tax-free. House rent, a previous job, yearly deductions and entries without a date count from April.</p></section>`;
+}
+function startOver() {
+  $("#pop").innerHTML = `<form id="fresh"><h2>Start over</h2><section class="card tint"><h3>Go through the steps again</h3><p>Your answers stay. You begin at step 1 and change what you like.</p><div><button type="button" class="go" data-do="again">Go to step 1</button></div></section>
+    <section class="card warn"><h3>Erase everything</h3><p>This deletes every answer, investment, sale and payslip figure in this app, and begins with a blank step 1.</p>${downloads ? `<div><button type="button" class="soft" data-do="backup">Download a copy first</button></div>` : ""}<div class="field"><label for="fresh-word">Type ERASE to confirm</label><input id="fresh-word" autocomplete="off" autocapitalize="characters"></div><p class="need" id="fresh-err" role="alert"></p><div><button class="danger">Erase and start fresh</button></div></section>
+    <button type="button" class="quiet" data-do="close-pop">Cancel</button></form>`;
+  if (!$("#pop").open) $("#pop").showModal();
+}
+function eraseAll() {
+  if (example) DO["leave-example"]();
+  remember(); docs = []; review = null; chat = []; whatIf = {}; quick = null; picked = ""; S = { profile: {}, done: {}, name: S.name }; opened.clear(); openWhy.clear();
+  $("#pop").close(); after(); location.hash = "you"; setTimeout(() => notice("Everything was erased. You are at step 1.", true), 60);
 }
 
 // ---------- Screens ----------
@@ -416,15 +497,25 @@ function extrasCard() {
   const open = QS.filter(q => !answered(q) && !["you", "regime", "salary", "paid"].includes(q.id));
   return open.length ? `<section class="card"><h3>Anything your payslip does not show?</h3><p>If any of these apply to you, tap to add them. If not, you are done.</p><div class="row">${open.map(q => `<a class="button chip" href="#${q.id}">${esc(EXTRA_NAME[q.id] || q.q)}</a>`).join("")}</div></section>` : "";
 }
+const checksBrief = () => error || problems.length ? checks() : "";
 const EXTRA_NAME = { jobs: "I changed jobs", bonus: "Bonus still to come", awards: "RSU details", fd: "Fixed deposits", income: "Other interest or dividends", abroad: "Tax paid abroad", sold: "Shares or funds sold", held: "Investments I hold", losses: "Losses from earlier years", rent: "I pay rent", homes: "A house or home loan", deductions: "80C, health insurance", "other-tax": "Advance tax or TCS" };
 const SCREEN = {
   home() {
+    if (anyData()) return SCREEN.portal();
     const n = QS.filter(answered).length, open = nextOpen(), name = callName(), on = anyData() || QS.some(q => q.id !== "regime" && answered(q));
     return `<section class="welcome"><div><h1>${name ? `Hi ${esc(name)}, ` : ""}${n === QS.length ? "your answers are complete" : on ? "let's carry on" : `${name ? "let's" : "Let's"} sort your tax`}</h1><p>${on ? `${n} of ${QS.length} questions answered.` : "Upload your ADP payslips and see your tax straight away. No files? Answer short questions instead."}</p>
       ${sampler && !on && !example ? dropBox("Drop your ADP payslips here") : ""}<div class="row"><a class="button ${sampler && !on && !example ? "white" : "go"}" href="#${n === QS.length && !open ? "result" : open.id}">${n === QS.length ? open ? "Fix what is missing" : "See my result" : on ? "Continue" : sampler ? "Answer questions instead" : "Start"}</a>${on ? `<a class="button white" href="#documents">Upload payslips</a>${anyData() ? `<a class="button white" href="#result">See my tax</a>` : ""}` : ""}${on || example ? "" : `<button type="button" class="white" data-do="example">See an example</button>`}</div>${exampleNote()}</div>
       <ol class="map">${STEPS.map((s, k) => { const d = s.qs.filter(answered).length, bad = s.qs.some(trouble); return `<li style="--c:${s.c}"><a href="#${s.qs[0].id}">${icon(s.id)}<b>${s.name}</b><span>${bad ? "Needs a look" : d === s.qs.length ? "Done" : d ? `${d} of ${s.qs.length}` : `Step ${k + 1}`}</span></a></li>`; }).join("")}</ol></section>
+      <section class="card"><h3>Or add one thing at a time</h3><p>Use these whenever you invest, sell or earn something during the year.</p>${quickTiles()}</section>
       <section class="three-up"><div style="--c:#2fe0b0"><h3>Upload</h3><p>Drop in every monthly payslip at once. The app adds them up and fills the months still to come.</p></div><div style="--c:#ffd02f"><h3>Understand</h3><p>Tap any ? to see what a tax word means and where to find it.</p></div><div style="--c:#ff9ad5"><h3>Fill in ADP</h3><p>Tick off each entry as you type it into ADP.</p></div></section>`;
   },
+  portal() {
+    const n = QS.filter(answered).length, open = nextOpen(), name = callName();
+    return `<section class="welcome"><div><h1>${name ? `Hi ${esc(name)}, w` : "W"}hat's new?</h1><p>Add things when they happen. Your tax updates by itself, for every month and for the year.</p><div class="row"><a class="button go" href="#documents">Upload a payslip</a><a class="button white" href="#result">See my tax</a></div>${exampleNote()}</div>${quickTiles()}</section>
+      ${checksBrief()}${monthCard()}<section class="card"><h3>Your activity</h3>${activity(8)}</section>
+      <section class="card"><h3>Your details</h3><p>${n} of ${QS.length} questions answered.</p><ol class="map wide">${STEPS.map(s => `<li style="--c:${s.c}"><a href="#${s.qs[0].id}">${icon(s.id)}<b>${s.name}</b><span>${s.qs.some(trouble) ? "Needs a look" : stepDone(s) ? "Done" : `${s.qs.filter(answered).length} of ${s.qs.length}`}</span></a></li>`).join("")}</ol><div class="row">${open ? `<a class="button go" href="#${open.id}">Continue the questions</a>` : ""}<button type="button" class="quiet" data-do="start-over">Start over</button></div></section>`;
+  },
+  activity: () => pageHead("Your activity", "Everything you invested, sold, earned and paid.", "#2fe0b0") + quickTiles() + `<section class="card">${activity(1e4)}</section>`,
   result() {
     if (!anyData()) return pageHead("Your result", "") + priorCard() + empty();
     if (!res) return pageHead("Your result", "") + resultTabs() + checks();
@@ -443,7 +534,7 @@ const SCREEN = {
     return `${head}<div class="versus">${["new", "old"].map(k => `<button type="button" class="choice" data-do="regime" data-r="${k}" aria-pressed="${res.regime === k}"><b>${k === "new" ? "New" : "Old"} regime</b><strong>${inr(res.both[k].payable)}</strong><i style="height:${Math.round(res.both[k].payable / top * 110)}px"></i><span>${k === res.best ? "Cheaper for you" : `${inr(res.both[k].payable - res.both[res.best].payable)} more`}</span></button>`).join("")}</div>
       <section class="card"><h3>Line by line</h3>${compareTable()}</section>${["new", "old"].filter(k => res.both[k].deductions.length).map(k => `<section class="card"><h3>Deductions counted in the ${k} regime</h3>${table(["Deduction", ">Amount"], res.both[k].deductions.map(d => [esc(d[0]), inr(d[1])]), "")}</section>`).join("")}`;
   },
-  monthly: () => pageHead("Month by month", "Everything your company gave you.", "#ff9ad5") + resultTabs() + (res && Object.keys(res.facts.by_month).length ? `<section class="card"><div class="grid">${field("x", pick("from_month", "Show income from", M, { def: "2026-04" }), S.profile).replaceAll("x.from_month", "from_month")}</div><p class="note">This changes only what is listed. Tax always counts the whole year.</p>${monthChart()}</section><section class="card">${monthTable()}</section>` : empty()),
+  monthly: () => pageHead("Month by month", "What you received and the tax at the end of every month.", "#ff9ad5") + resultTabs() + (res && Object.keys(res.facts.by_month).length ? `<section class="card"><div class="grid">${field("x", pick("from_month", "Show income from", M, { def: "2026-04" }), S.profile).replaceAll("x.from_month", "from_month")}</div><p class="note">This changes only what is listed. Tax always counts the whole year.</p>${monthChart()}</section><section class="card"><h3>What your company paid</h3>${monthTable()}</section>` : "") + (res && anyData() ? monthTaxTable() : "") + (res && anyData() ? "" : empty()),
   documents: () => pageHead("Upload and see your tax", "Drop in all your monthly ADP payslips together. Add your ADP tax sheet, Form 16 or last return if you have it.", "#ffb03a") + `<section class="card">${dropBox() || `<p class="need">Reading documents needs Claude, which is not available in this view. Open this page signed in to claude.ai, or answer the questions yourself.</p>`}
       <p class="note">The files are not saved. Claude reads their content, and only the figures are kept. The app tries to remove PAN, Aadhaar and account numbers from text first; it cannot do that in photos or scans.</p></section>
       ${docs.length ? `<section class="card"><h3>${working() ? `Reading ${docs.filter(d => d.ok || d.bad || d.locked).length + 1} of ${docs.length}` : "Your files"}</h3>${working() ? `<div class="meter"><i style="width:${docs.filter(d => d.ok || d.bad || d.locked).length / docs.length * 100}%"></i></div>` : ""}
@@ -455,7 +546,7 @@ const SCREEN = {
   words: () => pageHead("Tax words, made simple", "Every word this app uses, in plain language.", "#c3f04d") + `<div class="field"><label for="find">Find a word</label><input id="find" type="search" data-find placeholder="Such as RSU or HRA"></div><dl class="dict">${Object.values(WORDS).sort((a, b) => a[0].localeCompare(b[0])).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>${rsuCard()}${holdCard()}`,
   skills: () => pageHead("How the agent works", "The agent follows these skill files.", "#6fe7e7") + `<section class="card"><p>They are the same files as in the <a href="${REPO}">GitHub repository</a>.</p>${Object.entries(skills).map(([k, s]) => `<details data-keep="sk-${k}" ${keepOpen.has("sk-" + k) ? "open" : ""}><summary>${esc(s.name)}</summary><p>${esc(s.about)}</p><pre>${esc(s.text)}</pre></details>`).join("")}</section>
       <section class="card"><h3>Tax rules in use</h3><p>${esc(rules.law)}. Last checked ${dateName(rules.last_verified)}.</p>${limits.webSearch ? `<div><button type="button" class="soft" data-do="lookup" ${busy ? "disabled" : ""}>Look for rule changes</button></div><p class="note">Searches the web. It sends none of your figures and does not change the calculation.</p>` : ""}${lookup ? `<div class="msg assistant">${esc(lookup.text)}</div>${lookup.sources?.length ? `<ul>${lookup.sources.filter(s => /^https:\/\//.test(s.url)).map(s => `<li><a href="${esc(s.url)}">${esc(s.title || s.url)}</a></li>`).join("")}</ul>` : ""}` : ""}<h4>Sources</h4><ul>${Object.entries(rules.sources).map(([k, u]) => `<li><a href="${esc(u)}">${esc(k.replaceAll("_", " "))}</a></li>`).join("")}</ul></section>`,
-  data: () => pageHead("My data", "What is kept, and how to take it with you.", "#ff8a73") + `<section class="card"><p>${me.state === "in" ? "Your answers are saved in this app under your Claude account. Anyone else who opens the app signs in with their own Claude account and cannot see yours." : "You are not signed in, so nothing is saved after you close this page."} Uploaded files are not kept, and nothing goes to GitHub.</p><p>Figures from payslips and ADP tax sheets are added as soon as they are read, and you can undo them. Anything else asks you first.</p><p>When you upload a document or ask the agent, its content and your answers go to Claude to answer you.</p><div class="row">${downloads ? `<button type="button" class="go" data-do="backup">Download a copy</button>` : `<button type="button" class="go" data-do="copy-data">Copy my data</button>`}<label class="button soft">Restore from a copy<input type="file" id="restore" accept=".json" hidden></label><button type="button" class="quiet red" data-do="erase">Erase everything</button></div><div id="erase-box"></div></section>`,
+  data: () => pageHead("My data", "What is kept, and how to take it with you.", "#ff8a73") + `<section class="card"><p>${me.state === "in" ? "Your answers are saved in this app under your Claude account. Anyone else who opens the app signs in with their own Claude account and cannot see yours." : "You are not signed in, so nothing is saved after you close this page."} Uploaded files are not kept, and nothing goes to GitHub.</p><p>Figures from payslips and ADP tax sheets are added as soon as they are read, and you can undo them. Anything else asks you first.</p><p>When you upload a document or ask the agent, its content and your answers go to Claude to answer you.</p><div class="row">${downloads ? `<button type="button" class="go" data-do="backup">Download a copy</button>` : `<button type="button" class="go" data-do="copy-data">Copy my data</button>`}<label class="button soft">Restore from a copy<input type="file" id="restore" accept=".json" hidden></label><button type="button" class="quiet red" data-do="start-over">Start over</button></div></section>`,
 };
 function render(focus) {
   focus = focus === true;
@@ -469,7 +560,7 @@ function render(focus) {
 }
 let shown = false;
 const MOVED = { summary: "result", interest: "fd", investments: "sold", house: "rent", steps: "you" };
-function route() { let h = location.hash.slice(1); h = MOVED[h] || h; page = SCREEN[h] || QS.some(q => q.id === h) ? h : "home"; if ($("#pop").open && $("#pop .menu")) $("#pop").close(); if ($("#notice").dataset.kind !== "load") notice(""); change = 0; render(shown); shown = true; }
+function route() { let h = location.hash.slice(1); h = MOVED[h] || h; page = SCREEN[h] || QS.some(q => q.id === h) ? h : "home"; if ($("#pop").open && $("#pop .menu, #quick")) $("#pop").close(); if ($("#notice").dataset.kind !== "load") notice(""); change = 0; render(shown); shown = true; }
 
 // ---------- Reading what is typed ----------
 function number(s) {
@@ -564,14 +655,17 @@ const DO = {
   backup() { offer("my-tax-data-2026-27.json", JSON.stringify(S, null, 1), "application/json"); },
   "copy-data"() { copy(JSON.stringify(S)); },
   "copy-adp"() { copy(Tax.adpRows(res).map(r => `${r.section}: ${typeof r.enter === "number" ? inr(r.enter) : r.enter}`).join("\n")); },
-  erase() { $("#erase-box").innerHTML = `<div class="warn"><p>This removes every figure you entered. Download a copy first if you may need it.</p><div class="row"><button class="danger" data-do="erase-now">Yes, erase everything</button></div></div>`; },
-  "erase-now"() { remember(); example = false; docs = []; S = { profile: {}, done: {}, name: S.name }; opened.clear(); after(); notice("Everything was erased.", true); },
+  "start-over": startOver,
+  again() { $("#pop").close(); if (location.hash === "#you") render(true); else location.hash = "you"; },
+  quick(d) { quick = { kind: d.k, v: { date: today() } }; quickForm(); },
+  month(d) { picked = d.m; render(); },
+  "log-remove"(d) { remember(); const l = S.profile[d.k], sold = d.k === "capital_gains"; l.splice(+d.i, 1); if (!l.length) delete S.profile[d.k]; after(); notice(sold ? "Sale deleted. If you still own it, add it again with I invested." : "Entry deleted.", true); },
   lookup: lookUp,
 };
 let keep = S;
 const after = () => { changed(); render(); };
 const go = id => { const n = QS[QS.findIndex(q => q.id === id) + 1]; location.hash = n ? n.id : "result"; };
-$("#pop").addEventListener("submit", e => { e.preventDefault(); S.name = $("#hello-name").value.trim().slice(0, 40); const r = document.querySelector("[name=hello-r]:checked").value; if (r === "auto") delete S.profile.adp_regime; else S.profile.adp_regime = r; S.done.regime = "done"; $("#pop").close(); after(); account(); });
+$("#pop").addEventListener("submit", e => { e.preventDefault(); if (e.target.id === "quick") return quickSave(); if (e.target.id === "fresh") { if ($("#fresh-word").value.trim().toUpperCase() === "ERASE") eraseAll(); else $("#fresh-err").textContent = "Type the word ERASE to confirm."; return; } S.name = $("#hello-name").value.trim().slice(0, 40); const r = document.querySelector("[name=hello-r]:checked").value; if (r === "auto") delete S.profile.adp_regime; else S.profile.adp_regime = r; S.done.regime = "done"; $("#pop").close(); after(); account(); });
 $("#pop").addEventListener("click", e => { if (e.target.id === "pop") $("#pop").close(); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b && b.type !== "radio") DO[b.dataset.do](b.dataset, b); });
 view.addEventListener("change", e => { if (e.target.dataset.do === "pattern") DO.pattern(e.target.dataset, e.target); });
