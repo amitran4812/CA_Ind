@@ -1,1 +1,1 @@
-Unchanged builds from npm, both under the Apache 2.0 licence: `pdfjs-dist` 3.11.174 (`pdf.min.js`, `pdf.worker.min.js`) and `xlsx` 0.18.5 (`xlsx.full.min.js`). They open uploaded documents inside the browser.
+Builds from npm, both under the Apache 2.0 licence: `pdfjs-dist` 3.11.174 (`pdf.min.js`, `pdf.worker.min.js`) and `xlsx` 0.18.5 (`xlsx.full.min.js`). They open uploaded documents inside the browser. In the `xlsx` and worker files, raw control characters inside strings are written as `\xNN` escapes, because the app host accepts only plain text scripts.
