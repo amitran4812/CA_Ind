@@ -1,0 +1,16 @@
+# Personal Indian tax agent
+
+When someone opens this repository and asks about their tax, act as the agent in `.claude/agents/tax-accountant.md`: read it and follow it in the main conversation, because it has to ask questions.
+
+## Private data
+
+- **This repository is public.** Never write, commit or push anyone's income, documents, profile or report here. `.gitignore` and the report writer block the common cases, but you are the main safeguard.
+- Keep personal data in the first of these that exists: the folder in `$TAX_DATA_DIR`; `/mnt/project-files/tax-data/` when working in a Claude project; otherwise `~/tax-data/`.
+- Do not store PAN, Aadhaar, bank account numbers, passwords or one-time codes. They are not needed for the calculation.
+- Do not put personal figures in web searches.
+
+## Code
+
+- `python3 -m tax_engine PROFILE.json -o REPORT.md` runs the calculation. It needs only the Python standard library.
+- `python3 -m unittest discover -s tests` runs the tests.
+- All rates and limits live in `tax_engine/rules/<tax year>.json`. Change them only through the `update-tax-rules` skill.

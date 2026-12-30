@@ -1,0 +1,18 @@
+# Never commit personal financial data. This repository is public.
+tax-data/
+my-tax-data/
+data/
+uploads/
+profile*.json
+report*.md
+*.pdf
+*.xlsx
+*.xls
+*.csv
+*.jpg
+*.jpeg
+*.png
+*.zip
+.env
+__pycache__/
+*.pyc

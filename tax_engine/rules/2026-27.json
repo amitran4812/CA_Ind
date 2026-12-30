@@ -1,0 +1,71 @@
+{
+  "tax_year": "2026-27",
+  "law": "Income-tax Act, 2025 (as amended by the Finance Act, 2026)",
+  "start": "2026-04-01",
+  "end": "2027-03-31",
+  "last_verified": "2026-12-30",
+  "cess": 0.04,
+  "new": {
+    "slabs": [[400000, 0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15], [2000000, 0.20], [2400000, 0.25], [null, 0.30]],
+    "standard_deduction": 75000,
+    "rebate_income_limit": 1200000,
+    "rebate_max": 60000,
+    "employer_nps_pct": 0.14,
+    "max_surcharge": 0.25
+  },
+  "old": {
+    "slabs": [[250000, 0], [500000, 0.05], [1000000, 0.20], [null, 0.30]],
+    "senior_exemption": 300000,
+    "super_senior_exemption": 500000,
+    "standard_deduction": 50000,
+    "rebate_income_limit": 500000,
+    "rebate_max": 12500,
+    "employer_nps_pct": 0.10,
+    "employer_nps_pct_government": 0.14,
+    "max_surcharge": 0.37
+  },
+  "surcharge_bands": [[5000000, 0.10], [10000000, 0.15], [20000000, 0.25], [50000000, 0.37]],
+  "surcharge_cap_gains_dividend": 0.15,
+  "employer_retirement_cap": 750000,
+  "capital_gains": {
+    "stcg_equity_rate": 0.20,
+    "ltcg_rate": 0.125,
+    "ltcg_equity_exemption": 125000,
+    "property_indexation_cutoff": "2024-07-23",
+    "property_indexed_rate": 0.20,
+    "debt_mf_cutoff": "2023-04-01",
+    "equity_grandfather_date": "2018-01-31",
+    "vda_and_winnings_rate": 0.30
+  },
+  "old_regime_limits": {
+    "s123_80c": 150000,
+    "s124_nps_extra_80ccd1b": 50000,
+    "s126_80d": 25000,
+    "s126_80d_senior": 50000,
+    "s153_80tta": 10000,
+    "s153_80ttb_senior": 50000,
+    "self_occupied_interest": 200000,
+    "house_property_loss_setoff": 200000,
+    "professional_tax": 2500
+  },
+  "hra_50pct_cities": ["mumbai", "delhi", "kolkata", "chennai", "bengaluru", "bangalore", "hyderabad", "pune", "ahmedabad"],
+  "employee_pf_interest_threshold": 250000,
+  "advance_tax": {"threshold": 10000, "instalments": [["2026-06-15", 0.15], ["2026-09-15", 0.45], ["2026-12-15", 0.75], ["2027-03-15", 1.0]]},
+  "itr_due_date": "2027-07-31",
+  "sources": {
+    "slabs_new_regime": "https://www.incometaxindia.gov.in/w/section-202-78",
+    "slabs_old_regime_surcharge_cess": "https://taxguru.in/income-tax/income-tax-rates-ay-2026-27-ay-2027-28.html",
+    "rebate": "https://www.incometaxindia.gov.in/w/section-156-88",
+    "stcg_equity": "https://www.incometaxindia.gov.in/w/section-196-78",
+    "ltcg_other": "https://www.incometaxindia.gov.in/w/section-197-78",
+    "ltcg_equity": "https://www.incometaxindia.gov.in/w/section-198-78",
+    "advance_tax": "https://www.incometaxindia.gov.in/w/section-425-6",
+    "salary_tds": "https://www.incometaxindia.gov.in/w/section-392-6",
+    "exchange_rate": "https://www.incometaxindia.gov.in/w/rule-206-1",
+    "form_122": "https://www.incometaxindia.gov.in/documents/d/guest/form-122-faqs",
+    "form_124_123_39": "https://webtel.in/Blog/A-Complete-Checklist-of-Employee-Forms-under-Draft-Income-Tax-Rules-2026/3535",
+    "salary_limits": "https://www.zoho.com/in/payroll/academy/taxes-and-compliance/guide-income-tax-india-2026.html",
+    "hra_cities": "https://www.moneylife.in/article/new-income-tax-rules-from-1st-april-hra-exemption-extended-to-8-cities-fewer-forms-but-landlord-disclosure-now-mandatory/79998.html",
+    "foreign_rsu": "https://www.aaptaxlaw.com/international/esop-rsu-foreign-company-shares-tax-india.html"
+  }
+}

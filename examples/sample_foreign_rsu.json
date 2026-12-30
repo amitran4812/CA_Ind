@@ -1,0 +1,30 @@
+{
+  "tax_year": "2026-27",
+  "as_of": "2026-12-30",
+  "from_month": "2026-04",
+  "person": {"age": 32, "resident": true},
+  "salary": [
+    {"from": "2026-04", "to": "2027-03", "basic": 100000, "hra": 50000, "special_allowance": 50000,
+     "employee_pf": 12000, "employer_pf": 12000, "professional_tax": 200}
+  ],
+  "salary_tds": [
+    {"month": "2026-04", "amount": 25000}, {"month": "2026-05", "amount": 25000}, {"month": "2026-06", "amount": 25000},
+    {"month": "2026-07", "amount": 25000}, {"month": "2026-08", "amount": 25000}, {"month": "2026-09", "amount": 25000},
+    {"month": "2026-10", "amount": 25000}, {"month": "2026-11", "amount": 120000}
+  ],
+  "one_time": [{"type": "STI", "date": "2026-09-30", "amount": 300000}],
+  "rsu_grants": [
+    {"name": "2025 RSU", "company": "Example Inc", "currency": "USD", "grant_date": "2025-11-15", "units": 300,
+     "schedule": {"first_vest_after_months": 12, "installments": 3, "every_months": 12},
+     "actuals": [{"installment": 1, "price": 50, "fx": 90, "sold_to_cover_units": 31}],
+     "expected_price": 40, "expected_fx": 90,
+     "sales": [{"date": "2026-12-10", "units": 20, "price": 40, "fx": 90}]}
+  ],
+  "fixed_deposits": [{"bank": "Example Bank", "principal": 500000, "rate": 7, "start": "2026-01-01", "maturity": "2028-01-01"}],
+  "capital_gains": [
+    {"name": "Index fund", "asset": "equity_mf", "buy_date": "2024-05-10", "sell_date": "2026-08-20", "cost": 400000, "sale_value": 600000}
+  ],
+  "holdings": [{"name": "Gold", "asset": "gold", "buy_date": "2025-03-01", "invested": 100000, "current_value": 130000}],
+  "rent": [{"from": "2026-04", "to": "2027-03", "monthly": 40000, "city": "Pune"}],
+  "deductions": {"s123_80c": 50000, "health_self_80d": 20000}
+}
