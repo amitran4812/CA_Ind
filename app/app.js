@@ -367,7 +367,8 @@ function render(focus) {
   lives(); strip();
   if (focus) { view.focus({ preventScroll: true }); scrollTo(0, 0); } else if (active) document.getElementById(active)?.focus({ preventScroll: true });
 }
-function route() { const h = location.hash.slice(1); page = SCREEN[h] ? h : "summary"; if ($("#notice").dataset.kind !== "load") notice(""); render(true); }
+let shown = false;
+function route() { const h = location.hash.slice(1); page = SCREEN[h] ? h : "summary"; if ($("#notice").dataset.kind !== "load") notice(""); render(shown); shown = true; }
 
 // ---------- Reading what is typed ----------
 function number(s) {
@@ -598,7 +599,6 @@ async function lookUp() {
 
 // ---------- Documents ----------
 const load = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("load")); }; document.head.append(s); });
-const CDN = "https://cdnjs.cloudflare.com/ajax/libs/";
 const hide = t => t.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[PAN removed]").replace(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g, "[number removed]").replace(/\b\d{11,18}\b(?!\.\d)/g, "[number removed]");
 const MAX_TEXT = 90000, MAX_PAGES = 6;
 async function open(file, password) {
@@ -606,13 +606,13 @@ async function open(file, password) {
   if (/\.(png|jpe?g|webp)$/.test(name)) return { text: "", images: [file] };
   if (/\.(csv|txt)$/.test(name)) return { text: await file.text(), images: [] };
   if (/\.xlsx?$/.test(name)) {
-    await load(CDN + "xlsx/0.18.5/xlsx.full.min.js");
+    await load("lib/xlsx.full.min.js");
     const book = XLSX.read(await file.arrayBuffer(), { password });
     return { text: book.SheetNames.map(n => `Sheet ${n}\n${XLSX.utils.sheet_to_csv(book.Sheets[n], { blankrows: false })}`).join("\n\n"), images: [] };
   }
   if (!name.endsWith(".pdf")) throw new Error("type");
-  await load(CDN + "pdf.js/3.11.174/pdf.min.js");
-  pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + "pdf.js/3.11.174/pdf.worker.min.js";
+  await load("lib/pdf.min.js");
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.js", document.baseURI).href;
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), password, isEvalSupported: false }).promise;
   let out = "";
   for (let n = 1; n <= pdf.numPages; n++) {

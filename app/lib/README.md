@@ -1,0 +1,1 @@
+Unchanged builds from npm, both under the Apache 2.0 licence: `pdfjs-dist` 3.11.174 (`pdf.min.js`, `pdf.worker.min.js`) and `xlsx` 0.18.5 (`xlsx.full.min.js`). They open uploaded documents inside the browser.

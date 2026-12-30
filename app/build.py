@@ -15,6 +15,7 @@ def main():
     (out / "skills").mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "app.css", "app.js", "engine.js"):
         shutil.copy(ROOT / "app" / name, out / name)
+    shutil.copytree(ROOT / "app/lib", out / "lib", ignore=shutil.ignore_patterns("*.md"), dirs_exist_ok=True)
     shutil.copy(ROOT / "tax_engine/rules/2026-27.json", out / "rules-2026-27.json")
     shutil.copy(ROOT / "examples/sample_foreign_rsu.json", out / "example.json")
     for folder in sorted(SKILLS.iterdir()):
