@@ -14,3 +14,9 @@ When someone opens this repository and asks about their tax, act as the agent in
 - `python3 -m tax_engine PROFILE.json -o REPORT.md` runs the calculation. It needs only the Python standard library.
 - `python3 -m unittest discover -s tests` runs the tests.
 - All rates and limits live in `tax_engine/rules/<tax year>.json`. Change them only through the `update-tax-rules` skill.
+
+## App
+
+- `app/` is the browser app. `python3 app/build.py FOLDER` gathers it with the rules, example and skill files that it shares with the rest of the repository. The live copy is https://claude.ai/artifact/7oPr9fuF2JtLbu4GmZRNxp; update that artifact rather than creating a new one.
+- `app/engine.js` repeats `tax_engine` in JavaScript. Change both together; `tests/test_app_engine.py` fails if they disagree. It needs Node.
+- People's saved figures use the profile format, so keep old field names working.

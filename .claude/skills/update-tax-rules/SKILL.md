@@ -15,4 +15,5 @@ description: Check the current Indian income tax rates, limits, forms and due da
    If you could not check something, leave `last_verified` alone and say so.
 6. Run `python3 -m unittest discover -s tests`.
 7. Put the change on a branch and open a pull request listing each old value, new value and source. Do not merge it; a wrong rate would affect every result.
-8. Tell the user only what changed and whether it affects them.
+8. After the user merges it, rebuild the app with `app/build.py` and update the live artifact named in `CLAUDE.md`, so the app uses the new rules. If a formula changed and not just a number, change `app/engine.js` too.
+9. Tell the user only what changed and whether it affects them.

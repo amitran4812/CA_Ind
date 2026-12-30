@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>My tax desk</title>
+<meta name="claude:search" content="A personal Indian income tax app for tax year 2026-27. The person enters salary, STI, LTI, RSUs in dollars, fixed deposits, investments, house and deductions, or uploads payslips for Claude to read. It compares the new and old regimes, lists what to enter in an ADP declaration and shows tax still to pay. White page with blue and red ink, a section menu and an agent chat. Also called a tax calculator or ITR planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header id="top">
+  <div class="brand"><h1>My tax desk</h1><p>Tax year 2026-27, April 2026 to March 2027</p></div>
+  <dl id="strip" aria-live="polite"></dl>
+</header>
+<div id="notice" role="status"></div>
+<div class="shell">
+  <nav id="nav" aria-label="Sections"></nav>
+  <label id="jump">Section <select id="jump-select"></select></label>
+  <main id="view" tabindex="-1"><p>Loading your tax desk.</p></main>
+</div>
+<footer><p>These are estimates, not professional advice. You enter and submit the figures yourself.</p><p id="saved"></p></footer>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body></html>

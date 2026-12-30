@@ -6,6 +6,7 @@ It gives estimates, not professional advice. You enter and submit the figures yo
 
 ## Use it
 
+- **As an app:** open [My tax desk](https://claude.ai/artifact/7oPr9fuF2JtLbu4GmZRNxp) while signed in to claude.ai. It has guided screens, document upload, an agent chat and a downloadable result. The link is private to its owner until they share it, and each person sees only their own figures.
 - **In the browser or phone:** open [claude.ai/code](https://claude.ai/code), choose this repository, and write "Start my tax interview".
 - **On your computer:** clone the repository, run `claude` inside it, and write the same.
 - **In a Claude project** that has this repository: start a new thread with the same message and upload your documents there.
@@ -28,6 +29,7 @@ This repository is **public** and holds only the agent, skills and calculator. Y
 | Where you run it | Where your profile, uploads and reports go |
 |---|---|
 | Claude project | The project's files, in `tax-data/`. They stay available to later threads |
+| The app | The app's own storage, under your Claude account. Uploaded files are read but not kept |
 | Your computer | `~/tax-data/` |
 | Anywhere else | The folder in the `TAX_DATA_DIR` environment variable |
 
@@ -44,6 +46,7 @@ A Claude Code browser session outside a project has temporary storage. Download 
 | `.claude/skills/adp-declaration` | What to enter in ADP |
 | `.claude/skills/update-tax-rules` | Keeps the tax rules current |
 | `tax_engine/` | The calculator, with rates in `rules/2026-27.json` |
+| `app/` | The app's screens and a browser copy of the calculator |
 
 Try it with made-up figures: `python3 -m tax_engine examples/sample_foreign_rsu.json`
 
