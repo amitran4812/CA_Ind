@@ -64,7 +64,7 @@ const WORDS = {
   resident: ["Resident for tax", "Usually yes if you lived in India for 182 days or more this tax year. This is about days spent in India, not citizenship."],
   basic: ["Basic pay", "The core part of your salary. PF and HRA relief are worked out from it. It is usually the first line on your payslip."],
   da: ["Dearness allowance (DA)", "Extra pay for rising prices, mostly in government jobs. Leave it empty if your payslip does not show it."],
-  hra: ["House rent allowance (HRA)", "Money from your employer towards rent. If you pay rent, part of it can be tax-free in the old regime."],
+  hra: ["House rent allowance (HRA)", "Money from your employer towards rent. If you pay rent, part of it can be tax-free in the old regime. If you get no HRA, up to ₹5,000 a month of rent may still count."],
   special_allowance: ["Special allowance", "The balancing part of your salary. It is fully taxable."],
   taxable_perquisites: ["Perquisites", "Benefits that are not cash, such as a car or a home from your company. Payslips call them perks or perquisites. Add RSUs in the RSU step instead."],
   employee_pf: ["Provident fund (PF)", "Retirement savings taken from your pay each month, usually 12% of basic. In the old regime it counts towards the 80C limit."],
@@ -131,7 +131,7 @@ const STEPS = [
     { id: "held", gate: "holdings", q: "What do you still hold?", lead: "This adds no tax now. The app shows when each one becomes long-term, so you know the better time to sell.", yes: "Add my investments", no: "Skip this" },
     { id: "losses", gate: "losses_brought_forward", q: "Any losses from earlier years?", lead: "Old losses can cut tax on this year's gains. Look in last year's tax return.", yes: "Yes, I have losses", no: "No losses" }] },
   { id: "home", name: "Home", c: "#ff8a73", qs: [
-    { id: "rent", gate: "rent", q: "Do you pay rent?", lead: "Rent can lower your tax in the old regime.", yes: "Yes, I pay rent", no: "No rent" },
+    { id: "rent", gate: "rent", q: "Do you pay rent?", lead: "Rent can lower your tax in the old regime, even if you do not get HRA.", yes: "Yes, I pay rent", no: "No rent" },
     { id: "homes", gate: "house_properties", q: "Do you own a home?", lead: "Home loan interest and rent you receive both affect your tax.", yes: "Yes, I own one", no: "No" }] },
   { id: "save", name: "Savings", c: "#b9a5ff", qs: [
     { id: "deductions", gate: "deductions", q: "Do you have tax-saving investments or insurance?", lead: "PPF, ELSS, insurance, NPS and similar. They help only in the old regime, but the app needs them to compare fairly.", yes: "Yes, I have some", no: "None" }] },

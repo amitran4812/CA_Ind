@@ -233,6 +233,14 @@ const Tax = (() => {
     }
     return total;
   }
+  // Months and total rent that can count under s.134 (old 80GG). HRA in any month, or an own home lived in, rules it out.
+  function rentWithoutHra(f) {
+    if (Object.values(f.salary_months).some(m => m.hra > 0) || f.previous_employer.exempt_old_regime > 0
+      || f.person.resident === false || f.house_properties.some(h => h.type === "self_occupied")) return [0, 0];
+    const paid = {};
+    for (const r of f.rent) for (const m of monthsBetween(r.from, r.to)) if (m >= f.rules.start.slice(0, 7) && m <= f.rules.end.slice(0, 7) && r.monthly > 0) paid[m] ??= r.monthly;
+    return [Object.keys(paid).length, sum(Object.values(paid))];
+  }
   function houseIncome(houses, regime, bf, rules) {
     const lim = rules.old_regime_limits;
     let letOut = 0, own = 0;
@@ -281,6 +289,10 @@ const Tax = (() => {
       deduct("Other old-regime deductions", d.other_old_regime || 0);
       if (senior) deduct("Deposit interest, s.153 (old 80TTB)", Math.min(lim.s153_80ttb_senior, savings + (other.fd_interest || 0)));
       else deduct("Savings interest, s.153 (old 80TTA)", Math.min(lim.s153_80tta, savings));
+    }
+    if (regime === "old" && !salaryOnly) {  // claimed in the return, not through payroll; last, because its limits use the income left after every other deduction; gains taxed at special rates stay out
+      const [n, paid] = rentWithoutHra(f), left = Math.max(0, normal - sum(deductions, x => x[1]));
+      deduct("Rent without HRA, s.134 (old 80GG)", Math.min(lim.s134_rent_monthly * n, lim.s134_rent_income_share * left, paid - lim.s134_rent_over_income_share * left));
     }
     const totalDed = Math.min(Math.max(0, normal), sum(deductions, x => x[1]));
     normal = Math.max(0, normal - totalDed);
@@ -339,6 +351,8 @@ const Tax = (() => {
     if (sum(Object.values(salary_months), m => (m.employee_pf || 0) + (m.vpf || 0)) + (prev.employee_pf || 0) > rules.employee_pf_interest_threshold)
       warnings.push("Your own PF and VPF exceed ₹2.5 lakh this year, so interest on the excess is taxable. Add it as taxable PF interest.");
     if (other.business) warnings.push("Business, freelance or F&O income is only added at slab rates here. It needs ITR-3, it limits how often you can switch regime, and a CA should review it.");
+    if (p.rent?.some(r => r.monthly > 0) && !Object.values(salary_months).some(m => m.hra > 0))
+      warnings.push("You pay rent but have no HRA entered. If your payslip shows HRA, add it. Without HRA, the old regime allows a smaller rent deduction, but not if you, your spouse or your minor child own a home where you live or work, or if you got HRA from another job this year. File Form 31 with your return to claim it.");
     if (p.person.resident === false) warnings.push("Non-resident rules are only partly covered. Have a CA review this.");
     if (vests.some(v => v.foreign && v.date <= asOf) || gains.some(g => g.asset.startsWith("foreign")))
       warnings.push("Foreign shares held at any time in the calendar year must be shown in Schedule FA of ITR-2 or ITR-3, even if nothing was sold.");
@@ -390,7 +404,7 @@ const Tax = (() => {
       } else if (old && h.interest) row(`Own house${n}: loan interest`, "s.22 (old 24b)", Math.min(h.interest, lim.self_occupied_interest), "Bank interest certificate");
     }
     if (old) {
-      for (const r of f.rent) row(`HRA: monthly rent in ${r.city}, ${r.from} to ${r.to}`, "Form 124 (old 12BB)", r.monthly, "Rent receipts, agreement, landlord PAN and relationship");
+      if (Object.values(f.salary_months).some(m => m.hra > 0)) for (const r of f.rent) row(`HRA: monthly rent in ${r.city}, ${r.from} to ${r.to}`, "Form 124 (old 12BB)", r.monthly, "Rent receipts, agreement, landlord PAN and relationship");
       for (const [k, a, b, c] of [["s123_80c", "Section 80C investments besides PF", "s.123 (old 80C)", "Policy, ELSS or PPF receipts"],
         ["nps_own_80ccd1b", "Own NPS contribution", "s.124 (old 80CCD(1B))", "NPS statement"],
         ["health_self_80d", "Health insurance: self and family", "s.126 (old 80D)", "Premium receipt"],

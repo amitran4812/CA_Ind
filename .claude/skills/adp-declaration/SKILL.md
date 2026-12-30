@@ -36,6 +36,7 @@ Save the labels the user confirms as `adp-labels.md` in their private data folde
 - Under the new regime most investment sections have no effect. Do not suggest entering them to save tax.
 - Declaring other income in ADP is optional. It raises the monthly deduction and can avoid interest for late advance tax.
 - Declared amounts need proof when the employer opens the proof window, usually January to February. If it is missed, deductions can still be claimed in the return.
+- Rent without HRA (s.134, old 80GG): there is usually no ADP field. It is claimed in the return with Form 31 (old 10BA), and not by anyone who got HRA this year or whose family owns a home where they live or work.
 - HRA: the landlord's PAN is generally needed when rent is above ₹1 lakh a year, and the relationship with the landlord must be disclosed.
 - Without business income, they can choose the other regime when filing on time, whatever ADP used.
 - Holding foreign shares means filing ITR-2 or ITR-3 with Schedule FA, even with no sale.

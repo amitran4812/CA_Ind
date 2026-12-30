@@ -118,6 +118,20 @@ def hra_exempt(facts, rules):
     return total
 
 
+def rent_without_hra(facts):
+    """Months and total rent that can count under s.134 (old 80GG). HRA in any month, or an own home lived in, rules it out."""
+    if (any(m.get("hra", 0) > 0 for m in facts["salary_months"].values()) or facts["previous_employer"].get("exempt_old_regime", 0) > 0
+            or facts["person"].get("resident", True) is False or any(h["type"] == "self_occupied" for h in facts["house_properties"])):
+        return 0, 0
+    start, end = day(facts["rules"]["start"]), day(facts["rules"]["end"])
+    paid = {}
+    for r in facts["rent"]:
+        for m in months_between(month(r["from"]), month(r["to"])):
+            if start <= month(m) <= end and r["monthly"] > 0:
+                paid.setdefault(m, r["monthly"])
+    return len(paid), sum(paid.values())
+
+
 def house_income(houses, regime, brought_forward, rules):
     lim, let_out, own = rules["old_regime_limits"], 0, 0
     for h in houses:
@@ -195,6 +209,12 @@ def compute(facts, regime, rules, salary_only=False):
             deduct("Deposit interest, s.153 (old 80TTB)", min(lim["s153_80ttb_senior"], savings + other.get("fd_interest", 0)))
         else:
             deduct("Savings interest, s.153 (old 80TTA)", min(lim["s153_80tta"], savings))
+    if regime == "old" and not salary_only:
+        # Claimed in the return, not through payroll. Last, because its limits use the income left after every other deduction. Gains taxed at special rates stay out.
+        rent_months, rent_paid = rent_without_hra(facts)
+        left = max(0, normal - sum(a for _, a in deductions))
+        deduct("Rent without HRA, s.134 (old 80GG)", min(lim["s134_rent_monthly"] * rent_months, lim["s134_rent_income_share"] * left,
+                                                         rent_paid - lim["s134_rent_over_income_share"] * left))
     total_deductions = min(max(0, normal), sum(a for _, a in deductions))
     normal = max(0, normal - total_deductions)
     relief = 0 if salary_only else sum(g["relief"] for g in facts["gains"])
@@ -306,6 +326,10 @@ def gather(profile):
     if other.get("business"):
         warnings.append("Business, freelance or F&O income is only added at slab rates here. It needs ITR-3, it limits how often "
                         "you can switch regime, and a CA should review it.")
+    if any(r["monthly"] > 0 for r in profile.get("rent", [])) and not any(m.get("hra", 0) > 0 for m in salary_months.values()):
+        warnings.append("You pay rent but have no HRA entered. If the payslip shows HRA, add it. Without HRA, the old regime allows a smaller "
+                        "rent deduction, but not if you, your spouse or your minor child own a home where you live or work, or if you got HRA "
+                        "from another job this year. File Form 31 with your return to claim it.")
     if not profile.get("person", {}).get("resident", True):
         warnings.append("Non-resident rules are only partly covered. Have a CA review this.")
     if any(v["foreign"] and v["date"] <= as_of for v in vests) or any(g["asset"].startswith("foreign") for g in gains):

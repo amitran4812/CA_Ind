@@ -42,6 +42,8 @@ def adp_rows(res):
                          inr(min(h.get("interest", 0), lim["self_occupied_interest"])), "Bank interest certificate"))
     if regime == "old":
         for r in f["rent"]:
+            if not any(m.get("hra", 0) > 0 for m in f["salary_months"].values()):
+                continue
             rows.append((f"HRA: monthly rent {r['from']} to {r['to']}, {r['city']}", "Form 124 (old 12BB)", inr(r["monthly"]),
                          "Rent receipts, agreement, landlord PAN and relationship"))
         spec = [("Your own s.123 investments besides PF", "s.123 (old 80C)", "s123_80c", "Policy, ELSS or PPF receipts"),

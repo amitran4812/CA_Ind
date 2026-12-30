@@ -172,6 +172,20 @@ class Whole(unittest.TestCase):
         n = res["both"]["new"]
         self.assertTrue(0 < n["foreign_tax_credit"] <= 2500)
 
+    def test_rent_without_hra(self):
+        rent = [{"from": "2026-04", "to": "2027-03", "monthly": 12000, "city": "Pune"}]
+        claim = lambda **kw: dict(run(profile(rent=rent, **kw))["both"]["old"]["deductions"]).get("Rent without HRA, s.134 (old 80GG)", 0)  # noqa: E731
+        pay = lambda **kw: [{"from": "2026-04", "to": "2027-03", **kw}]  # noqa: E731
+        # Income after standard deduction 5.5 lakh: lowest of 60,000, 1,37,500 and 1,44,000 - 55,000
+        self.assertAlmostEqual(claim(salary=pay(basic=50000)), 60000)
+        # Income 10 lakh: lowest of 60,000, 2,50,000 and 1,44,000 - 1,00,000
+        self.assertAlmostEqual(claim(salary=pay(basic=87500)), 44000)
+        # Income 1.9 lakh: a quarter of it is the lowest
+        self.assertAlmostEqual(claim(salary=pay(basic=20000)), 47500)
+        self.assertEqual(claim(salary=pay(basic=50000, hra=1)), 0)
+        self.assertEqual(claim(salary=pay(basic=50000), house_properties=[{"type": "self_occupied"}]), 0)
+        self.assertEqual(claim(salary=pay(basic=300000)), 0)
+
     def test_typo_is_rejected(self):
         with self.assertRaises(ProfileError):
             run(profile(salary=[{"from": "2026-04", "to": "2027-03", "basci": 1}]))

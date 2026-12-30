@@ -46,7 +46,10 @@
     "s153_80ttb_senior": 50000,
     "self_occupied_interest": 200000,
     "house_property_loss_setoff": 200000,
-    "professional_tax": 2500
+    "professional_tax": 2500,
+    "s134_rent_monthly": 5000,
+    "s134_rent_income_share": 0.25,
+    "s134_rent_over_income_share": 0.10
   },
   "hra_50pct_cities": ["mumbai", "delhi", "kolkata", "chennai", "bengaluru", "bangalore", "hyderabad", "pune", "ahmedabad"],
   "employee_pf_interest_threshold": 250000,
@@ -66,6 +69,8 @@
     "form_124_123_39": "https://webtel.in/Blog/A-Complete-Checklist-of-Employee-Forms-under-Draft-Income-Tax-Rules-2026/3535",
     "salary_limits": "https://www.zoho.com/in/payroll/academy/taxes-and-compliance/guide-income-tax-india-2026.html",
     "hra_cities": "https://www.moneylife.in/article/new-income-tax-rules-from-1st-april-hra-exemption-extended-to-8-cities-fewer-forms-but-landlord-disclosure-now-mandatory/79998.html",
+    "rent_without_hra": "https://www.incometaxindia.gov.in/w/section-134-94",
+    "rent_without_hra_form_31": "https://www.incometaxindia.gov.in/documents/d/guest/form-31-faqs",
     "foreign_rsu": "https://www.aaptaxlaw.com/international/esop-rsu-foreign-company-shares-tax-india.html"
   }
 }
