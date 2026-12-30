@@ -122,3 +122,7 @@ html{scroll-padding:90px 0 170px}body{padding-bottom:72px;font-size:16px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td,.stack td.n{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;color:var(--soft)}.stack td:empty{display:none}.months{height:200px}.months-l{font-size:11px}}
 @media(max-height:520px){.go-bar,#taxbar{position:static}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}.confetti{display:none}}
+.hidden-file{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;overflow:hidden}.button:has(.hidden-file){position:relative}
+.files{list-style:none;padding:0;gap:8px}.files li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:4px 16px;align-items:center;background:var(--bg);border-radius:14px;padding:12px 16px;overflow-wrap:anywhere}.files .ok{background:#dcf9ec}.files .bad{background:#ffe9ee}
+.welcome .drop{width:100%;color:var(--ink);border-color:var(--ink);background:#fff;padding:24px 16px}.welcome .drop .note{font-size:15px}.welcome .drop .go:focus-within{outline-color:var(--ink)}
+@media(max-width:760px){.files li{grid-template-columns:minmax(0,1fr)}}

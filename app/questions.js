@@ -20,7 +20,7 @@ const LIST = {
     money("other_taxable", "Other taxable pay"), money("taxable_perquisites", "Taxable perquisites", { hint: "Car, home or other benefits. Leave RSUs out." }), money("employee_pf", "Your PF"), money("vpf", "Your voluntary PF"),
     money("employer_pf", "Employer PF"), money("employer_nps", "Employer NPS"), money("professional_tax", "Professional tax"), money("exempt_old_regime", "LTA and other exempt pay", { hint: "Only counts in the old regime" })] },
   one_time: { one: "Bonus", add: "Add another bonus", blank: { type: "STI" }, title: r => r.type || "Bonus", fields: [
-    pick("type", "Type", [["STI", "STI (short-term incentive)"], ["LTI", "LTI paid in cash"], ["JOINING_BONUS", "Joining bonus"], ["RETENTION_BONUS", "Retention bonus"], ["REFERRAL_BONUS", "Referral bonus"], ["LEAVE_ENCASHMENT", "Leave encashment, taxable part"], ["OTHER", "Other one-time pay"]], req),
+    pick("type", "Type", [["STI", "STI (short-term incentive)"], ["LTI", "LTI paid in cash"], ["JOINING_BONUS", "Joining bonus"], ["RETENTION_BONUS", "Retention bonus"], ["REFERRAL_BONUS", "Referral bonus"], ["LEAVE_ENCASHMENT", "Leave encashment, taxable part"], ["ARREARS", "Arrears"], ["RSU", "Shares, as taxed on the payslip"], ["OTHER", "Other one-time pay"]], req),
     date("date", "Date paid or expected", req), money("amount", "Amount before tax", req), text("note", "Note")] },
   rsu_grants: { one: "Award", add: "Add another award", blank: { plan: "RSU", currency: "USD", schedule: { first_vest_after_months: 12, installments: 3, every_months: 12 } }, title: r => Tax.grantName(r), custom: true },
   fixed_deposits: { one: "Fixed deposit", add: "Add another FD", blank: { compounding: "quarterly" }, title: r => r.bank || "Fixed deposit", fields: [

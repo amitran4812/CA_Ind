@@ -23,6 +23,11 @@ description: Read uploaded Indian payroll and tax documents, such as ADP payslip
 | Bank interest certificate | FD and savings interest, TDS |
 | Filed income tax return | Losses carried forward, Schedule FA, regime used |
 
+## Several payslips at once
+
+- Use the figures of each payslip for its own month. For months without a payslip, use the nearest one and say clearly that they are estimates.
+- A Form 16 or return for an earlier year is not this year's income. Show what it says separately.
+
 ## Avoid counting twice
 
 - RSU value on a payslip is the same income as the vesting in the grant. Record it once, under `rsu_grants`. Use the payslip's rupee value to work out the exchange rate payroll used.
