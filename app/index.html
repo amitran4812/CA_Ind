@@ -1,22 +1,22 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>My tax desk</title>
-<meta name="claude:search" content="A personal Indian income tax app for tax year 2026-27. The person enters salary, STI, LTI, RSUs in dollars, fixed deposits, investments, house and deductions, or uploads payslips for Claude to read. It compares the new and old regimes, lists what to enter in an ADP declaration and shows tax still to pay. White page with blue and red ink, a section menu and an agent chat. Also called a tax calculator or ITR planner.">
+<meta name="claude:search" content="A personal Indian income tax app for tax year 2026-27. It asks one question at a time about salary, STI, LTI, RSUs in dollars, fixed deposits, investments, house and deductions, and explains each tax word in plain language. The person picks the new or old regime, sees the tax change live, uploads payslips for Claude to read, and gets a tick-off list for the ADP declaration. Bright multicoloured page with nine steps, a welcome pop-up and an agent chat. Also called a tax calculator or ITR planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
 <link rel="stylesheet" href="app.css">
 </head><body>
 <header id="top">
-  <div class="brand"><h1>My tax desk</h1><p>Tax year 2026-27, April 2026 to March 2027</p></div>
-  <dl id="strip" aria-live="polite"></dl>
+  <a class="brand" href="#home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#3a3dff"/><path d="M11 10h18M11 16.500h18M11 10h6c9 0 9 12 0 12h-6l11 9" fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/></svg>My tax desk</a>
+  <nav id="tabs" aria-label="Main"></nav>
+  <button type="button" id="who" data-do="menu" aria-haspopup="dialog"><span class="nm">Account</span><i id="dot"></i></button>
 </header>
+<section id="taxbar" aria-label="Your tax so far" hidden></section>
+<main id="view" tabindex="-1"><p>Loading your tax desk.</p></main>
 <div id="notice" role="status"></div>
-<div class="shell">
-  <nav id="nav" aria-label="Sections"></nav>
-  <label id="jump">Section <select id="jump-select"></select></label>
-  <main id="view" tabindex="-1"><p>Loading your tax desk.</p></main>
-</div>
-<footer><p>These are estimates, not professional advice. You enter and submit the figures yourself.</p><p id="saved"></p></footer>
+<footer><p>These are estimates for April 2026 to March 2027, not professional advice. You enter and submit the figures yourself.</p><p id="saved"></p></footer>
+<dialog id="pop"></dialog>
 <script src="engine.js"></script>
+<script src="questions.js"></script>
 <script src="app.js"></script>
 </body></html>

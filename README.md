@@ -6,7 +6,7 @@ It gives estimates, not professional advice. You enter and submit the figures yo
 
 ## Use it
 
-- **As an app:** open [My tax desk](https://claude.ai/artifact/7oPr9fuF2JtLbu4GmZRNxp) while signed in to claude.ai. It has guided screens, document upload, an agent chat and a downloadable result. The link is private to its owner until they share it, and each person sees only their own figures.
+- **As an app:** open [My tax desk](https://claude.ai/artifact/7oPr9fuF2JtLbu4GmZRNxp) while signed in to claude.ai. It asks one question at a time, explains each tax word, and has a new or old regime switch, document upload, an agent chat and a downloadable result. The link is private to its owner until they share it, and each person sees only their own figures.
 - **In the browser or phone:** open [claude.ai/code](https://claude.ai/code), choose this repository, and write "Start my tax interview".
 - **On your computer:** clone the repository, run `claude` inside it, and write the same.
 - **In a Claude project** that has this repository: start a new thread with the same message and upload your documents there.

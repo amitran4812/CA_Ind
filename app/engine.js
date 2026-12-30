@@ -348,20 +348,24 @@ const Tax = (() => {
       other_by_type: other, other_tds, fds, tds, paid, previous_employer: prev, rent: p.rent || [], house_properties: p.house_properties || [],
       bf: p.losses_brought_forward || {}, deductions: p.deductions || {}, foreign_tax: p.foreign_tax, holdings: p.holdings || [], adp_regime: p.adp_regime };
   }
-  function run(profile, rules) {
-    const f = gather(profile, rules), both = { new: compute(f, "new", rules), old: compute(f, "old", rules) };
-    const best = both.old.payable < both.new.payable ? "old" : "new", chosen = both[best];
-    const credits = { "Salary TDS so far": sum(Object.values(f.tds)), "Previous employer TDS": f.previous_employer.tds || 0, "Bank and other TDS": f.other_tds,
-      "Advance tax paid": f.paid.advance, "TCS": f.paid.tcs, "Self-assessment tax": f.paid.self_assessment };
-    const balance = chosen.payable - sum(Object.values(credits)), now = f.as_of.slice(0, 7);
-    const months_left = monthsBetween((f.first > now ? f.first : now) + "-01", rules.end).filter(m => !(m in f.tds));
-    const adp_regime = f.adp_regime || best, payroll_tax = compute(f, adp_regime, rules, true).total_tax;
-    const payroll_left = Math.max(0, payroll_tax - credits["Salary TDS so far"] - credits["Previous employer TDS"]);
-    const outside_payroll = Math.max(0, balance - payroll_left), adv = rules.advance_tax, base = outside_payroll + credits["Advance tax paid"];
+  // Tax still to pay and how to pay it, if this regime is the one used.
+  function settle(res, regime) {
+    const f = res.facts, { rules } = f, paid = sum(Object.values(res.credits)), balance = res.both[regime].payable - paid;
+    const outside_payroll = Math.max(0, balance - res.payroll_left), adv = rules.advance_tax, base = outside_payroll + res.credits["Advance tax paid"];
     const seniorExempt = (f.person.resident ?? true) && f.person.age >= 60 && !f.other_by_type.business;
     const advance = base >= adv.threshold && !seniorExempt ? adv.instalments.map(([date, share]) => ({ date, amount: base * share, passed: date < f.as_of })) : [];
+    return { ...res, regime, balance, outside_payroll, advance };
+  }
+  function run(profile, rules) {
+    const f = gather(profile, rules), both = { new: compute(f, "new", rules), old: compute(f, "old", rules) };
+    const best = both.old.payable < both.new.payable ? "old" : "new";
+    const credits = { "Salary TDS so far": sum(Object.values(f.tds)), "Previous employer TDS": f.previous_employer.tds || 0, "Bank and other TDS": f.other_tds,
+      "Advance tax paid": f.paid.advance, "TCS": f.paid.tcs, "Self-assessment tax": f.paid.self_assessment };
+    const now = f.as_of.slice(0, 7), months_left = monthsBetween((f.first > now ? f.first : now) + "-01", rules.end).filter(m => !(m in f.tds));
+    const adp_regime = f.adp_regime || best, payroll_tax = compute(f, adp_regime, rules, true).total_tax;
+    const payroll_left = Math.max(0, payroll_tax - credits["Salary TDS so far"] - credits["Previous employer TDS"]);
     f.warnings = [...new Set(f.warnings)];
-    return { facts: f, both, best, credits, balance, months_left, adp_regime, payroll_tax, payroll_left, outside_payroll, advance };
+    return settle({ facts: f, both, best, credits, months_left, adp_regime, payroll_tax, payroll_left }, best);
   }
   const OTHER = { fd_interest: "FD interest", savings_interest: "Savings account interest", bond_interest: "Bond interest", pf_interest_taxable: "Taxable PF interest",
     dividend: "Indian dividends", foreign_dividend: "Foreign dividends", crypto_gain: "Crypto gains", winnings: "Lottery or gaming winnings",
@@ -399,6 +403,6 @@ const Tax = (() => {
     }
     return rows;
   }
-  return { run, adpRows, expandGrant, longTermFrom, monthsBetween, addMonths, taxYear, grantName, ProfileError, ASSETS, OTHER, KEYS };
+  return { run, settle, slabsFor, adpRows, expandGrant, longTermFrom, monthsBetween, addMonths, taxYear, grantName, ProfileError, ASSETS, OTHER, KEYS };
 })();
 if (typeof module !== "undefined") module.exports = Tax;

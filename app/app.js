@@ -6,76 +6,15 @@ const clone = x => JSON.parse(JSON.stringify(x));
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 const pad = n => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const YEAR = "2026-27", MONTHS = Tax.monthsBetween("2026-04-01", "2027-03-01");
-const monthName = m => new Date(m + "-15T12:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+const { YEAR, MONTHS, monthName, LIST, OBJ, MORE, SECTION, WORDS, MEANING, STEPS, QS, M, CUR, pick, date, money, text } = Ask;
 const dateName = d => new Date(d + "T12:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const REPO = "https://github.com/amitran4812/CA_Ind";
 
-// ---------- What each screen asks ----------
-const CUR = ["USD", "INR", "EUR", "GBP", "SGD", "JPY", "CHF", "CAD", "AUD"].map(c => [c, c]);
-const ASSET = [["listed_equity", "Indian listed shares"], ["equity_mf", "Equity mutual fund or ETF"], ["debt_mf", "Debt mutual fund"], ["foreign_share", "Foreign shares"],
-  ["foreign_fund", "Foreign fund or ETF"], ["gold", "Gold or gold fund"], ["gold_etf", "Gold ETF"], ["sgb", "Sovereign gold bond, sold or bought in the market"],
-  ["sgb_original_redeemed", "Sovereign gold bond, bought at issue and held to maturity"], ["listed_bond", "Listed bond"], ["unlisted_bond", "Unlisted bond or debenture"],
-  ["market_linked_debenture", "Market-linked debenture"], ["reit_invit", "REIT or InvIT"], ["unlisted_share", "Unlisted shares"], ["property", "Land or building"]];
-const M = MONTHS.map(m => [m, monthName(m)]);
-const money = (k, label, o = {}) => ({ k, label, t: "num", ...o }), date = (k, label, o = {}) => ({ k, label, t: "date", ...o });
-const pick = (k, label, options, o = {}) => ({ k, label, t: "select", options, ...o }), text = (k, label, o = {}) => ({ k, label, t: "text", ...o }), tick = (k, label, o = {}) => ({ k, label, t: "bool", ...o });
-const req = { req: true };
-const LIST = {
-  salary: { one: "Pay period", add: "Add a pay period", blank: { from: "2026-04", to: "2027-03" }, intro: "Use the monthly amounts on your payslip. If your pay changed during the year, add one period before the change and one after.",
-    title: r => r.from && r.to ? `${monthName(r.from)} to ${monthName(r.to)}` : "Pay period", fields: [
-    pick("from", "From", M, req), pick("to", "To", M, req), money("basic", "Basic, monthly"), money("da", "Dearness allowance"), money("hra", "HRA"), money("special_allowance", "Special allowance"),
-    money("other_taxable", "Other taxable pay"), money("taxable_perquisites", "Taxable perquisites", { hint: "Car, home or other benefits. Leave RSUs out." }), money("employee_pf", "Your PF"), money("vpf", "Your voluntary PF"),
-    money("employer_pf", "Employer PF"), money("employer_nps", "Employer NPS"), money("professional_tax", "Professional tax"), money("exempt_old_regime", "LTA and other exempt pay", { hint: "Only counts in the old regime" })] },
-  one_time: { one: "Bonus", add: "Add a bonus", blank: { type: "STI" }, title: r => r.type || "Bonus", fields: [
-    pick("type", "Type", [["STI", "STI (short-term incentive)"], ["LTI", "LTI paid in cash"], ["JOINING_BONUS", "Joining bonus"], ["RETENTION_BONUS", "Retention bonus"], ["REFERRAL_BONUS", "Referral bonus"], ["LEAVE_ENCASHMENT", "Leave encashment, taxable part"], ["OTHER", "Other one-time pay"]], req),
-    date("date", "Date paid or expected", req), money("amount", "Amount before tax", req), text("note", "Note")] },
-  rsu_grants: { one: "Award", add: "Add an award", blank: { plan: "RSU", currency: "USD", schedule: { first_vest_after_months: 12, installments: 3, every_months: 12 } }, title: r => Tax.grantName(r), custom: true },
-  fixed_deposits: { one: "Fixed deposit", add: "Add a fixed deposit", blank: { compounding: "quarterly" }, title: r => r.bank || "Fixed deposit", fields: [
-    text("bank", "Bank"), money("principal", "Amount invested", req), money("rate", "Interest rate, % a year", { ...req, plain: true }), date("start", "Opened on", req), date("maturity", "Matures on", req),
-    pick("compounding", "Interest is", [["quarterly", "Added to the deposit"], ["payout", "Paid out to me"]]), money("tds", "TDS deducted this year")] },
-  other_income: { one: "Income", add: "Add other income", blank: {}, title: r => Tax.OTHER[r.type] || "Income", intro: "Leave out FDs you entered above.", fields: [
-    pick("type", "Type", Object.entries(Tax.OTHER), req), money("amount", "Amount this year, in rupees", req), date("date", "Date, if one payment"), money("tds", "TDS deducted"), text("note", "Note")] },
-  capital_gains: { one: "Sale", add: "Add a sale", blank: {}, title: r => r.name || "Investment sold", intro: "Add one entry per purchase date. Each SIP instalment has its own date. RSU sales go under Share awards.", fields: [
-    text("name", "Name"), pick("asset", "What it was", ASSET, req), date("buy_date", "Bought on", req), money("cost", "Amount invested", req), date("sell_date", "Sold on", req), money("sale_value", "Sale value", req), money("expenses", "Charges"),
-    money("fmv_31jan2018", "Total value on 31 Jan 2018", { when: r => ["listed_equity", "equity_mf"].includes(r.asset) && r.buy_date && r.buy_date <= "2018-01-31" }),
-    money("indexed_cost", "Indexed cost", { hint: "Lets the app compare 20% with indexation", when: r => r.asset === "property" && r.buy_date && r.buy_date < "2024-07-23" }),
-    money("exemption", "Reinvestment exemption", { hint: "Ask a CA for this figure", when: r => r.asset === "property" }),
-    tick("stt_paid", "Sold on a stock exchange with STT paid", { def: true, when: r => ["listed_equity", "equity_mf", "reit_invit"].includes(r.asset) })] },
-  holdings: { one: "Holding", add: "Add something you still hold", blank: {}, title: r => r.name || "Investment held", fields: [
-    text("name", "Name"), pick("asset", "What it is", ASSET, req), date("buy_date", "Bought on", req), money("invested", "Amount invested", req), money("current_value", "Value now")] },
-  house_properties: { one: "House", add: "Add a house you own", blank: { type: "self_occupied" }, title: r => r.name || "House", fields: [
-    text("name", "Name"), pick("type", "Use", [["self_occupied", "I live in it"], ["let_out", "Rented out"]], req), money("interest", "Home loan interest this year"),
-    money("rent", "Rent received this year", { when: r => r.type === "let_out" }), money("municipal_tax", "Municipal tax paid", { when: r => r.type === "let_out" })] },
-  rent: { one: "Rented home", add: "Add rent you pay", blank: { from: "2026-04", to: "2027-03" }, title: r => r.city ? `Rent in ${r.city}` : "Rented home", fields: [
-    pick("from", "From", M, req), pick("to", "To", M, req), money("monthly", "Monthly rent", req), text("city", "City", req)] },
-  taxes_paid: { one: "Payment", add: "Add a tax payment", blank: { type: "advance" }, title: r => ({ advance: "Advance tax", tcs: "TCS", self_assessment: "Self-assessment tax" })[r.type] || "Payment", fields: [
-    pick("type", "Type", [["advance", "Advance tax"], ["tcs", "TCS on foreign remittance"], ["self_assessment", "Self-assessment tax"]], req), money("amount", "Amount", req), date("date", "Date")] },
-};
-const OBJ = {
-  person: [money("age", "Your age by 31 March 2027", { ...req, plain: true }), pick("resident", "Resident in India for tax", [[true, "Yes"], [false, "No"]], { def: true }), pick("government_employee", "Employer", [[false, "Private company"], [true, "Government"]], { def: false })],
-  previous_employer: [money("gross_salary", "Salary before standard deduction"), money("tds", "Tax deducted"), money("employee_pf", "Your PF"), money("professional_tax", "Professional tax"), money("employer_nps", "Employer NPS"), money("exempt_old_regime", "HRA, LTA and other exempt pay")],
-  foreign_tax: [money("income", "Foreign income taxed abroad, in rupees"), money("tax", "Foreign tax paid on it, in rupees")],
-  losses_brought_forward: [money("short_term", "Short-term capital loss"), money("long_term", "Long-term capital loss"), money("house_property", "House property loss")],
-  deductions: [money("s123_80c", "80C investments besides PF", { hint: "PPF, ELSS, life insurance, tuition fees, home loan principal. Limit ₹1.5 lakh including PF." }), money("nps_own_80ccd1b", "Your own NPS", { hint: "Limit ₹50,000" }),
-    money("health_self_80d", "Health insurance: you and family", { hint: "Limit ₹25,000, or ₹50,000 from age 60" }), money("health_parents_80d", "Health insurance: parents"), tick("parents_senior", "A parent is 60 or older", { def: false }),
-    money("education_loan_80e", "Education loan interest"), money("donations_80g_eligible", "Donations, eligible amount"), money("disability_80u_80dd", "Disability deduction"), money("disease_80ddb", "Serious illness treatment"), money("other_old_regime", "Other deductions")],
-};
-const VIEWS = [
-  ["Result", [["summary", "Summary"], ["adp", "What to fill in ADP"], ["compare", "Compare regimes"], ["monthly", "Month by month"]]],
-  ["Your income", [["salary", "You and your salary"], ["bonus", "STI, LTI and bonuses"], ["awards", "RSUs and share awards"], ["interest", "Interest and dividends"], ["investments", "Investments"]]],
-  ["Lower your tax", [["house", "House and rent"], ["deductions", "Deductions"], ["paid", "Tax already paid"]]],
-  ["Get help", [["documents", "Upload documents"], ["agent", "Ask the agent"], ["skills", "Agent skills and rules"], ["data", "Your data"]]]];
-const ORDER = VIEWS.flatMap(g => g[1]), FORMS = ["salary", "bonus", "awards", "interest", "investments", "house", "deductions", "paid"];
-const HOLDS = { salary: ["person", "salary", "previous_employer"], bonus: ["one_time"], awards: ["rsu_grants"], interest: ["fixed_deposits", "other_income", "foreign_tax"], investments: ["capital_gains", "holdings", "losses_brought_forward"],
-  house: ["house_properties", "rent"], deductions: ["deductions"], paid: ["salary_tds", "taxes_paid"] };
-const SECTION = { person: "About you", salary: "Salary", one_time: "Bonus", rsu_grants: "Share award", fixed_deposits: "Fixed deposit", other_income: "Other income", foreign_tax: "Foreign tax", capital_gains: "Investment sold", holdings: "Investment held",
-  losses_brought_forward: "Losses carried forward", house_properties: "House", rent: "Rent paid", deductions: "Deductions", salary_tds: "Salary TDS", taxes_paid: "Tax paid", previous_employer: "Previous employer",
-  from_month: "Show income from", adp_regime: "Regime in ADP", no_income_before_from_month: "No earlier income this year" };
-
 // ---------- State ----------
-let rules, skills = {}, S = { profile: {}, done: {} }, example = false, res = null, problems = [], error = "", page = "summary", undo = [];
+let rules, skills = {}, S = { profile: {}, done: {} }, example = false, res = null, problems = [], error = "", page = "home", undo = [];
 let store = null, ready = false, dirty = false, saving = false, timer = 0, sampler, limits = {}, downloads = null, chat = [], busy = false, stop = null, review = null, docs = [], whatIf = {}, lookup = null, mine = false;
+const openWhy = new Set(), keepOpen = new Set(), opened = new Set();
+let me = { state: "wait", name: "", avatar: "" }, blocked = false, last = null, change = 0, demo = { vest: 50, now: 40, asset: "listed_equity", months: 8 };
 const get = path => path.split(".").reduce((o, k) => o?.[k], S.profile);
 function put(path, value) {
   const keys = path.split("."), last = keys.pop();
@@ -84,7 +23,8 @@ function put(path, value) {
   if (value === undefined) delete o[last]; else o[last] = value;
 }
 const has = k => { const v = S.profile[k]; return Array.isArray(v) ? v.length > 0 : isObj(v) ? Object.keys(v).length > 0 : v !== undefined; };
-const anyData = () => Object.values(HOLDS).flat().some(has);
+const KEYS = [...Object.keys(LIST), "salary_tds", ...Object.keys(OBJ)];
+const anyData = () => KEYS.some(k => k !== "person" && has(k));
 const remember = () => { undo.push(JSON.stringify(S)); if (undo.length > 20) undo.shift(); };
 
 // ---------- Calculation ----------
@@ -121,10 +61,11 @@ function usable() {
   return [p, left];
 }
 function calc() {
-  const [p, left] = usable();
+  const [p, left] = usable(), before = res && anyData() ? due() : null;
   problems = left; error = "";
-  try { res = Tax.run(p, rules); } catch (e) { res = null; error = e.message; }
+  try { res = Tax.run(p, rules); if (p.adp_regime) res = Tax.settle(res, p.adp_regime); if (before !== null && before !== due()) change = due() - before; } catch (e) { res = null; error = e.message; }
 }
+const due = () => res.both[res.regime].payable;
 function taxWith(change) {
   const [p] = usable();
   change(p);
@@ -133,27 +74,37 @@ function taxWith(change) {
 
 // ---------- Saving ----------
 function changed() {
-  calc(); strip();
+  calc(); taxbar();
   if (example) return;
   dirty = true; status("Not saved yet"); clearTimeout(timer); timer = setTimeout(save, 900);
 }
 async function save() {
-  if (!dirty || saving || !ready || !store || example) { if (!store || !ready) status(); return; }
+  if (!dirty || saving || !ready || !store || example || blocked) { if (!store || !ready) status(); return; }
   saving = true; dirty = false; status("Saving");
-  try { await store.set({ profile: clone(S.profile), done: { ...S.done }, updated: new Date().toISOString() }); status("Saved"); }
-  catch (e) { dirty = true; status("Could not save. Your changes are still on this screen. Use Your data to download a copy."); if (e?.code === "unavailable") timer = setTimeout(save, 8000); saving = false; return; }
+  try { await store.set({ profile: clone(S.profile), done: { ...S.done }, name: S.name || "", updated: new Date().toISOString() }); status("Saved"); }
+  catch (e) {
+    if (e?.code === "invalid_argument") { blocked = true; saving = false; account(); return status("You can use this app, but your access does not let you save here. Download a copy from My data, or ask the owner for editing access."); }
+    dirty = true; status("Could not save. Your changes are still on this screen. Use My data to download a copy."); if (e?.code === "unavailable") timer = setTimeout(save, 8000); saving = false; return; }
   saving = false;
   if (dirty) save();
 }
 function status(t) {
-  $("#saved").textContent = example ? "Example figures. Nothing here is saved." : t || (store ? ready ? "" : "Waiting for your saved data" : "Saving is not available in this view. Download a copy from Your data before you leave.");
+  const line = example ? "Example figures. Nothing here is saved." : t || (store ? ready ? "" : "Waiting for your saved data" : "Saving is not available in this view. Download a copy from My data before you leave.");
+  $("#saved").textContent = line; $("#dot").title = line; $("#dot").className = /^Saved/.test(line) ? "ok" : /Could not|does not let|cannot/i.test(line) ? "bad" : "";
+}
+// The first version stored whole sections as done; spread those over the questions that replaced them.
+function migrate(d) {
+  const wide = { salary: ["you", "salary", "jobs"], interest: ["fd", "income", "abroad"], investments: ["sold", "held", "losses"], house: ["rent", "homes"], paid: ["paid", "other-tax"] }, out = {};
+  for (const [k, v] of Object.entries(d || {})) if (v === true) for (const x of wide[k] || [k]) out[x] = "done"; else if (v) out[k] = v;
+  return out;
 }
 async function connect() {
   const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
-  use("downloads").then(d => { downloads = d; if (page === "data") render(); });
+  use("downloads").then(d => { downloads = d; if (page === "data" || page === "result") render(); });
   use("sample").then(async s => { sampler = s; if (s) limits = await s.limits().catch(() => ({})) || {}; if (["documents", "agent", "skills"].includes(page)) render(); });
-  const [db, user] = await Promise.all([use("db"), use("user")]), id = await user?.id();
-  if (!db || !id) { status(); return; }
+  const [db, user] = await Promise.all([use("db"), use("user")]), who = await user?.me(), id = who?.id;
+  me = { state: id ? "in" : "out", name: who?.name || "", avatar: who?.avatarUrl || "" }; account();
+  if (!db || !id) { status(); welcome(); return; }
   store = db.doc(`data/users/${id}/tax-${YEAR}`);
   const slow = setTimeout(() => notice("Your saved data has not loaded yet. Changes will be saved once it does."), 10000);
   store.onSnapshot(snap => {
@@ -162,45 +113,55 @@ async function connect() {
     const first = !ready; ready = true;
     if (first && $("#notice").dataset.kind === "load") notice("");
     if (snap.metadata.hasPendingWrites || saving) return;
-    if (example) { if (snap.exists) keep = { profile: clone(snap.data().profile || {}), done: clone(snap.data().done || {}) }; return; }
+    if (example) { if (snap.exists) keep = { profile: clone(snap.data().profile || {}), done: migrate(clone(snap.data().done || {})), name: snap.data().name || "" }; return; }
     if (first && dirty) {
       if (!mine && snap.exists && anyDataIn(snap.data().profile)) { undo.push(JSON.stringify(S)); notice("Your saved data was loaded and replaced what you typed while waiting.", true); dirty = false; }
       else { save(); return; }
     }
-    if (dirty || !snap.exists) { status(); return; }
+    if (dirty || !snap.exists) { status(); welcome(); return; }
     const d = clone(snap.data());
     if (JSON.stringify(d.profile) === JSON.stringify(S.profile) && !first) return;
-    S = { profile: d.profile || {}, done: d.done || {} };
-    calc(); render(); status("Saved");
-  }, () => { clearTimeout(slow); store = null; status(); });
+    S = { profile: d.profile || {}, done: migrate(d.done), name: d.name || S.name || "" };
+    calc(); change = 0; render(); status("Saved"); welcome();
+  }, () => { clearTimeout(slow); store = null; status(); welcome(); });
 }
-const anyDataIn = p => p && Object.values(HOLDS).flat().some(k => Array.isArray(p[k]) ? p[k].length : isObj(p[k]) && Object.keys(p[k]).length);
+const anyDataIn = p => p && KEYS.some(k => Array.isArray(p[k]) ? p[k].length : isObj(p[k]) && Object.keys(p[k]).length);
 function notice(t, canUndo) {
   const n = $("#notice"); n.dataset.kind = t.includes("not loaded") ? "load" : "";
-  n.innerHTML = t ? `<span>${esc(t)}</span>${canUndo ? `<button class="quiet" data-do="undo">Undo</button>` : ""}<button class="quiet" data-do="hush">Close</button>` : "";
+  n.innerHTML = t ? `<span>${esc(t)}</span>${canUndo ? `<button type="button" data-do="undo">Undo</button>` : ""}<button type="button" data-do="hush" aria-label="Close">Close</button>` : "";
 }
+
 
 // ---------- Form pieces ----------
 const fid = p => "f-" + p.replace(/[^a-z0-9]+/gi, "-");
 const show = (v, plain) => v === undefined ? "" : plain ? String(v) : Number(v).toLocaleString("en-IN", { maximumFractionDigits: 6 });
+const kindOf = base => base.split(".").filter(x => !/^\d+$/.test(x)).pop();
+const wordFor = (base, k) => { const w = MEANING[`${kindOf(base)}.${k}`] ?? MEANING[k] ?? k; return WORDS[w] ? w : ""; };
+const whyButton = (id, w) => `<button type="button" class="why" data-do="why" data-id="${id}" aria-expanded="${openWhy.has(id)}" aria-controls="why-${id}" aria-label="What does ${esc(WORDS[w][0])} mean?">?</button>`;
+const whyText = (id, w) => `<p class="meaning" id="why-${id}" ${openWhy.has(id) ? "" : "hidden"}><b>${esc(WORDS[w][0])}.</b> ${esc(WORDS[w][1])}</p>`;
+const wordChip = w => { const id = "chip-" + w; return `<button type="button" class="chip" data-do="why" data-id="${id}" aria-expanded="${openWhy.has(id)}" aria-controls="why-${id}">What is ${esc(WORDS[w][0].replace(/ \(.*/, ""))}?</button>`; };
 function field(base, f, row) {
   if (f.when && !f.when(row)) return "";
-  const path = `${base}.${f.k}`, id = fid(path), v = row?.[f.k], hint = f.hint ? `<small>${esc(f.hint)}</small>` : "";
-  if (f.t === "bool") return `<label class="tick"><input type="checkbox" id="${id}" data-p="${path}" data-t="bool" ${(v ?? f.def) ? "checked" : ""}>${esc(f.label)}</label>`;
+  const path = `${base}.${f.k}`, id = fid(path), v = row?.[f.k], w = wordFor(base, f.k), why = w ? whyButton(id, w) : "", meaning = w ? whyText(id, w) : "", hint = f.hint ? `<small>${esc(f.hint)}</small>` : "";
+  if (f.t === "bool") return `<div class="field"><div class="top"><label class="tick"><input type="checkbox" id="${id}" data-p="${path}" data-t="bool" ${(v ?? f.def) ? "checked" : ""}>${esc(f.label)}</label>${why}</div>${meaning}</div>`;
   let c;
   if (f.t === "select") c = `<select id="${id}" data-p="${path}" data-t="select">${v === undefined && f.def === undefined ? `<option value="">Choose</option>` : ""}${f.options.map(([a, b]) => `<option value="${esc(JSON.stringify(a))}" ${(v ?? f.def) === a ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
   else if (f.t === "date") c = `<input type="date" id="${id}" data-p="${path}" data-t="date" value="${esc(v)}">`;
   else if (f.t === "num") c = `<input inputmode="decimal" autocomplete="off" id="${id}" data-p="${path}" data-t="num" ${f.plain ? "data-plain" : ""} value="${esc(show(v, f.plain))}">`;
   else c = `<input id="${id}" autocomplete="off" data-p="${path}" data-t="text" value="${esc(v)}">`;
-  return `<label>${esc(f.label)}${c}${hint}</label>`;
+  return `<div class="field"><div class="top"><label for="${id}">${esc(f.label)}</label>${why}</div>${c}${hint}${meaning}</div>`;
 }
-const object = k => `<div class="grid">${OBJ[k].map(f => field(k, f, S.profile[k])).join("")}</div>`;
+const object = k => `<div class="card"><div class="grid">${OBJ[k].map(f => field(k, f, S.profile[k])).join("")}</div></div>`;
+function fields(k, i, r) {
+  const all = LIST[k].fields, main = all.filter(f => !(k === "salary" && MORE.has(f.k))), more = all.filter(f => !main.includes(f)), b = `${k}.${i}`, id = `more-${k}-${i}`;
+  return `<div class="grid">${main.map(f => field(b, f, r)).join("")}</div>${more.length ? `<details data-keep="${id}" ${keepOpen.has(id) || more.some(f => r[f.k]) ? "open" : ""}><summary>More payslip lines</summary><p class="note">Fill these only if your payslip shows them.</p><div class="grid">${more.map(f => field(b, f, r)).join("")}</div></details>` : ""}`;
+}
 function list(k) {
   const d = LIST[k], rows = S.profile[k] || [];
-  return `${d.intro ? `<p class="note">${esc(d.intro)}</p>` : ""}${rows.map((r, i) => `<section class="item"><header><h4 data-title="${k}.${i}">${esc(d.title(r))}</h4>
-    <span class="row"><button class="quiet" data-do="copy" data-k="${k}" data-i="${i}">Copy</button><button class="danger" data-do="remove" data-k="${k}" data-i="${i}">Remove</button></span></header>
-    ${d.custom ? award(r, i) : `<div class="grid">${d.fields.map(f => field(`${k}.${i}`, f, r)).join("")}</div>`}<p data-live="${k}.${i}"></p></section>`).join("")}
-    <div><button data-do="add" data-k="${k}">${esc(d.add)}</button></div>`;
+  return `${d.intro ? `<p class="note">${esc(d.intro)}</p>` : ""}${rows.map((r, i) => `<section class="card"><header><h3 data-title="${k}.${i}">${esc(d.title(r))}</h3>
+    <span class="row"><button type="button" class="quiet" data-do="copy" data-k="${k}" data-i="${i}">Copy</button><button type="button" class="quiet red" data-do="remove" data-k="${k}" data-i="${i}">Remove</button></span></header>
+    ${d.custom ? award(r, i) : fields(k, i, r)}<p class="live" data-live="${k}.${i}"></p></section>`).join("")}
+    <div><button type="button" class="soft" data-do="add" data-k="${k}">${esc(rows.length ? d.add : d.add.replace("another", "a").replace("a investment", "an investment").replace("a income", "an income").replace("a award", "an award").replace("a FD", "an FD"))}</button></div>`;
 }
 // A sentence under each entry: what is missing, or how the entry is treated.
 function live(k, i) {
@@ -235,21 +196,29 @@ function parts(g) {
     return Tax.expandGrant({ ...c, sales: [] }, today(), [])[0];
   } catch { return []; }
 }
+function timeline(g) {
+  const v = parts(g);
+  if (!v.length) return "";
+  return `<div class="timeline"><ol style="--n:${v.length + 1}"><li class="past"><i></i><b>Granted</b><span>${g.grant_date ? dateName(g.grant_date) : ""}</span><span>No tax</span></li>${v.slice(0, 24).map(x => `<li class="${x.date <= today() ? "past" : ""}"><i></i><b>Part ${x.n}</b><span>${dateName(x.date)}</span><span>${show(x.units)} shares</span>${x.value ? `<strong>${inr(x.value)}</strong>` : ""}</li>`).join("")}</ol></div>`;
+}
 function award(g, i) {
-  const b = `rsu_grants.${i}`, custom = !!g.installment_dates, own = g.currency === "INR", f = (x, row = g, base = b) => field(base, x, row);
-  return `<div class="grid">${[text("name", "Name this award"), text("company", "Company"), pick("plan", "Type", [["RSU", "RSU"], ["LTI", "LTI paid in shares"], ["PSU", "Performance shares"], ["ESPP", "ESPP discount"], ["ESOP", "ESOP gain on exercise"]], { def: "RSU" }),
-    pick("currency", "Share price currency", CUR), date("grant_date", "Granted on"), money("units", "Total shares granted"),
-    ...(g.units === undefined && !custom ? [money("grant_value", `Or grant value in ${g.currency}`), money("grant_price", "Share price used for the grant")] : []),
+  const b = `rsu_grants.${i}`, custom = !!g.installment_dates, own = g.currency === "INR", f = (x, row = g, base = b) => field(base, x, row), any = g.sales?.length;
+  return `<div data-line="${i}">${timeline(g)}</div>
+  <h4>The promise</h4><p class="note">Find these in your grant letter or broker account.</p>
+  <div class="grid">${[date("grant_date", "Promised on (grant date)"), pick("currency", "Share price is in", CUR), money("units", "Total shares promised"),
+    ...(g.units === undefined && !custom ? [money("grant_value", `Or the total value, ${g.currency}`), money("grant_price", "Share price used for it")] : []),
+    text("company", "Company"), pick("plan", "Type", [["RSU", "RSU"], ["LTI", "LTI paid in shares"], ["PSU", "Performance shares"], ["ESPP", "ESPP discount"], ["ESOP", "ESOP gain on exercise"]], { def: "RSU" }), text("name", "Your name for it"),
     ...(own ? [pick("asset", "Company shares are", [["listed_equity", "Listed in India"], ["unlisted_share", "Not listed"]], { def: "listed_equity" })] : [])].map(x => f(x)).join("")}</div>
-  <div class="row"><label class="tick"><input type="radio" name="vest-${i}" data-do="pattern" data-i="${i}" value="regular" ${custom ? "" : "checked"}>Vests at regular intervals</label><label class="tick"><input type="radio" name="vest-${i}" data-do="pattern" data-i="${i}" value="custom" ${custom ? "checked" : ""}>I will enter each date</label></div>
-  ${custom ? `<div class="grid">${g.installment_dates.map((r, n) => f(date("date", `Part ${n + 1} vests on`), r, `${b}.installment_dates.${n}`) + f(money("units", `Part ${n + 1} shares`), r, `${b}.installment_dates.${n}`)).join("")}</div><div class="row"><button data-do="add-date" data-i="${i}">Add a date</button>${g.installment_dates.length ? `<button class="danger" data-do="cut-date" data-i="${i}">Remove last date</button>` : ""}</div>`
-    : `<div class="grid">${f(money("first_vest_after_months", "First part vests after, months", { plain: true }), g.schedule, b + ".schedule")}${f(money("installments", "Number of parts", { plain: true }), g.schedule, b + ".schedule")}${f(money("every_months", "Months between parts", { plain: true }), g.schedule, b + ".schedule")}
-      <label>Share of each part, %<input id="pct-${i}" data-pct="${i}" value="${esc((g.schedule?.percentages || []).join(", "))}" placeholder="Equal"><small>Only if unequal, such as 50, 30, 20</small></label></div>`}
-  <div class="grid">${f(money("expected_price", `Assumed future share price, ${g.currency}`, { hint: "Used until a part vests" }))}${own ? "" : f(money("expected_fx", `Assumed rupees for 1 ${g.currency}`))}</div>
-  <h4>Parts</h4><p class="note">When a part vests, enter the price${own ? "" : " and exchange rate"} from your payslip or vesting statement. That day's value is taxed as salary, whatever the price does later.</p>
-  <div class="scroll"><table><thead><tr><th>Part</th><th>Vests on</th><th>Shares</th><th>Price, ${esc(g.currency)}</th>${own ? "" : "<th>₹ rate</th>"}<th>Sold for tax</th><th class="n">Taxed as salary</th></tr></thead><tbody data-parts="${i}">${partRows(g, i)}</tbody></table></div>
-  <h4>Shares you sold</h4>${(g.sales || []).map((s, n) => `<div class="grid">${[date("date", "Sold on"), money("units", "Shares"), money("price", `Price, ${g.currency}`), ...(own ? [] : [money("fx", "₹ rate")]), money("expenses_inr", "Charges, ₹")].map(x => f(x, s, `${b}.sales.${n}`)).join("")}<div class="row" style="align-self:end"><button class="danger" data-do="cut-sale" data-i="${i}" data-n="${n}">Remove</button></div></div>`).join("")}
-  <div><button data-do="add-sale" data-i="${i}">Add a sale</button></div>`;
+  <h4>When the shares become yours</h4>
+  <div class="row"><label class="tick"><input type="radio" id="vr-${i}" name="vest-${i}" data-do="pattern" data-i="${i}" value="regular" ${custom ? "" : "checked"}>At regular gaps</label><label class="tick"><input type="radio" id="vc-${i}" name="vest-${i}" data-do="pattern" data-i="${i}" value="custom" ${custom ? "checked" : ""}>I will enter each date</label></div>
+  ${custom ? `<div class="grid">${g.installment_dates.map((r, n) => f(date("date", `Part ${n + 1} date`), r, `${b}.installment_dates.${n}`) + f(money("units", `Part ${n + 1} shares`), r, `${b}.installment_dates.${n}`)).join("")}</div><div class="row"><button type="button" class="soft" data-do="add-date" data-i="${i}">Add a date</button>${g.installment_dates.length ? `<button type="button" class="quiet red" data-do="cut-date" data-i="${i}">Remove last date</button>` : ""}</div>`
+    : `<div class="grid">${[money("first_vest_after_months", "First part after, months", { plain: true }), money("installments", "Number of parts", { plain: true }), money("every_months", "Then every, months", { plain: true })].map(x => f(x, g.schedule, b + ".schedule")).join("")}
+      <div class="field"><div class="top"><label for="pct-${i}">Size of each part, %</label></div><input id="pct-${i}" data-pct="${i}" value="${esc((g.schedule?.percentages || []).join(", "))}" placeholder="Equal parts"><small>Only if the parts differ, such as 50, 30, 20</small></div></div>`}
+  <h4>The price</h4><p class="note">For parts still to come, use today's price as a guess. For parts you already have, type the real price in the table.</p>
+  <div class="grid">${f(money("expected_price", `Guess for future parts, ${g.currency}`))}${own ? "" : f(money("expected_fx", `Rupees for 1 ${g.currency}`))}</div>
+  <div class="scroll"><table><thead><tr><th>Part</th><th>Yours on</th><th>Shares</th><th>Price, ${esc(g.currency)}</th>${own ? "" : "<th>₹ rate</th>"}<th>Sold for tax</th><th class="n">Taxed as salary</th></tr></thead><tbody data-parts="${i}">${partRows(g, i)}</tbody></table></div>
+  <h4>Did you sell any?</h4>${(g.sales || []).map((s, n) => `<div class="grid">${[date("date", "Sold on"), money("units", "Shares"), money("price", `Price, ${g.currency}`), ...(own ? [] : [money("fx", "₹ rate")]), money("expenses_inr", "Charges, ₹")].map(x => f(x, s, `${b}.sales.${n}`)).join("")}<div class="row low"><button type="button" class="quiet red" data-do="cut-sale" data-i="${i}" data-n="${n}">Remove</button></div></div>`).join("")}
+  <div><button type="button" class="soft" data-do="add-sale" data-i="${i}">${any ? "Add another sale" : "Yes, add a sale"}</button></div>`;
 }
 function partRows(g, i) {
   const own = g.currency === "INR", act = n => (g.actuals || []).find(a => a.installment === n) || {};
@@ -261,32 +230,29 @@ function partRows(g, i) {
 const worth = v => v.value ? `${inr(v.value)}<br><small>${v.tax_year || Tax.taxYear(v.date)}${v.estimated ? ", estimate" : ""}</small>` : "Add a price";
 function awardsResult() {
   if (!res || !res.facts.vests.length) return "";
-  const v = res.facts.vests, now = v.filter(x => x.tax_year === YEAR), extra = res.both[res.best].payable - taxWith(p => { p.rsu_grants = []; }).both[res.best].payable;
+  const v = res.facts.vests, now = v.filter(x => x.tax_year === YEAR), extra = due() - taxWith(p => { p.rsu_grants = []; }).both[res.regime].payable;
   const names = [...new Set(v.map(x => x.grant))], held = names.map(n => [n, v.filter(x => x.grant === n && x.date <= today() && x.left > 0)]).filter(x => x[1].length);
   const w = whatIf, g = held.find(x => x[0] === w.grant) || held[0], cur = g?.[1][0].currency;
-  return `<h3>What these awards mean this year</h3><dl class="facts"><div><dt>Taxed as salary in ${YEAR}</dt><dd>${inr(now.reduce((a, x) => a + x.value, 0))}</dd></div><div><dt>Tax this adds, ${res.best} regime</dt><dd>${inr(extra)}</dd></div><div><dt>Still to vest in later years</dt><dd>${inr(v.filter(x => x.tax_year > YEAR).reduce((a, x) => a + x.value, 0))}</dd></div></dl>
-  ${g ? `<h3>What if I sell now?</h3><p class="note">Try a price to see the tax. This does not change your records.</p><div class="grid"><label>Award<select id="w-grant" data-w="grant">${held.map(x => `<option ${x[0] === g[0] ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></label>
-    <label>Shares to sell<input id="w-units" inputmode="decimal" data-w="units" value="${esc(show(w.units))}" placeholder="Up to ${show(g[1].reduce((a, x) => a + x.left, 0))}"></label><label>Price, ${esc(cur)}<input id="w-price" inputmode="decimal" data-w="price" value="${esc(show(w.price))}"></label>${cur === "INR" ? "" : `<label>Rupees for 1 ${esc(cur)}<input id="w-fx" inputmode="decimal" data-w="fx" value="${esc(show(w.fx))}"></label>`}</div><p id="w-out">${sellNow()}</p>` : ""}`;
+  return `<section class="card tint"><h3>What your shares mean this year</h3><dl class="facts"><div><dt>Taxed as salary in ${YEAR}</dt><dd>${inr(now.reduce((a, x) => a + x.value, 0))}</dd></div><div><dt>Tax this adds, ${res.regime} regime</dt><dd>${inr(extra)}</dd></div><div><dt>Still to vest in later years</dt><dd>${inr(v.filter(x => x.tax_year > YEAR).reduce((a, x) => a + x.value, 0))}</dd></div></dl></section>
+  ${g ? `<section class="card tint"><h3>What if I sell now?</h3><p class="note">Try a price. This does not change your records.</p><div class="grid"><label class="field">Award<select id="w-grant" data-w="grant">${held.map(x => `<option ${x[0] === g[0] ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></label>
+    <label class="field">Shares to sell<input id="w-units" inputmode="decimal" data-w="units" value="${esc(show(w.units))}" placeholder="Up to ${show(g[1].reduce((a, x) => a + x.left, 0))}"></label><label class="field">Price, ${esc(cur)}<input id="w-price" inputmode="decimal" data-w="price" value="${esc(show(w.price))}"></label>${cur === "INR" ? "" : `<label class="field">Rupees for 1 ${esc(cur)}<input id="w-fx" inputmode="decimal" data-w="fx" value="${esc(show(w.fx))}"></label>`}</div><p id="w-out">${sellNow()}</p></section>` : ""}`;
 }
 function sellNow() {
   const w = whatIf, held = res.facts.vests.filter(x => x.date <= today() && x.left > 0), name = held.some(x => x.grant === w.grant) ? w.grant : held[0]?.grant, own = held.find(x => x.grant === name)?.currency === "INR";
   if (!w.units || w.price === undefined || (!own && !w.fx)) return "";
   try {
-    const before = res.both[res.best].payable, sale = { date: today(), units: w.units, price: w.price, ...(own ? {} : { fx: w.fx }) };
+    const before = due(), sale = { date: today(), units: w.units, price: w.price, ...(own ? {} : { fx: w.fx }) };
     const r = taxWith(p => { const g = p.rsu_grants.find(g => Tax.grantName(g) === name); g.sales = [...(g.sales || []), sale]; });
-    const n = res.facts.gains.length, all = r.facts.gains.reduce((a, g) => a + g.gain, 0) - res.facts.gains.reduce((a, g) => a + g.gain, 0), newer = r.facts.gains.slice(n), diff = r.both[res.best].payable - before;
+    const n = res.facts.gains.length, all = r.facts.gains.reduce((a, g) => a + g.gain, 0) - res.facts.gains.reduce((a, g) => a + g.gain, 0), newer = r.facts.gains.slice(n), diff = r.both[res.regime].payable - before;
     return `You would receive about <b>${inr(w.units * w.price * (own ? 1 : w.fx))}</b> before charges. That is a <b>${newer.some(g => g.long_term) ? newer.every(g => g.long_term) ? "long-term" : "part long-term, part short-term" : "short-term"} ${all < 0 ? "loss" : "gain"} of ${inr(Math.abs(all))}</b>. ${diff > 0 ? `Extra tax: <b>${inr(diff)}</b>.` : diff < 0 ? `Your tax would fall by <b>${inr(-diff)}</b>.` : all < 0 ? "No extra tax. The loss can be used against other capital gains now or for 8 years, but not against salary." : "No extra tax this year."}`;
   } catch (e) { return `<span class="need">${esc(e.message)}</span>`; }
 }
 
 // ---------- Result pieces ----------
 const table = (head, rows, cls = "stack") => `<div class="${cls === "scroll" ? "scroll" : ""}"><table class="${cls}"><thead><tr>${head.map(h => `<th class="${h[0] === ">" ? "n" : ""}">${h.replace(/^>/, "")}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr class="${r.sum ? "sum" : ""}">${(r.cells || r).map((c, i) => `<td data-l="${head[i].replace(/^>/, "")}" class="${head[i][0] === ">" ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-function strip() {
-  $("#strip").innerHTML = res && anyData() ? [["Tax for the year", inr(res.both[res.best].payable)], ["Cheaper regime", res.best === "new" ? "New" : "Old"], [res.balance < 0 ? "Refund expected" : "Still to pay", inr(Math.abs(res.balance))]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("") : "";
-}
 function checks() {
   const w = [...problems.map(([k, i, t]) => `${SECTION[k]}${LIST[k] && (S.profile[k] || []).length > 1 ? ` ${i + 1}` : ""}: ${t}`), ...(res?.facts.warnings || [])];
-  return (error ? `<div class="warn"><b class="need">The result cannot be calculated yet.</b><p>${esc(error)}</p></div>` : "") + (w.length ? `<div class="warn"><b>Check these first</b><ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
+  return (error ? `<div class="warn"><b class="need">The result cannot be calculated yet.</b><p>${esc(error)}</p></div>` : "") + (w.length ? `<div class="warn"><b>Worth checking</b><ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
 }
 function monthChart() {
   const f = res.facts, sum = v => v.salary + v.bonus + v.rsu, top = Math.max(1, ...Object.values(f.by_month).map(sum));
@@ -295,8 +261,8 @@ function monthChart() {
 }
 const adpTable = () => table(["ADP section", "Law or form", ">Enter", "Proof"], Tax.adpRows(res).map(r => [esc(r.section), esc(r.law), typeof r.enter === "number" ? inr(r.enter) : esc(r.enter), esc(r.proof)]));
 function adpNotes() {
-  const c = res.both[res.best].income, special = c.st196 + c.lt197 + c.lt198, set = res.facts.adp_regime;
-  return [set && set !== res.best ? `ADP is set to the ${set} regime, but the ${res.best} regime is cheaper. If payroll will not change it now, you can choose it in your return, as long as you have no business income and file on time.` : "",
+  const c = res.both[res.regime].income, special = c.st196 + c.lt197 + c.lt198, set = res.facts.adp_regime;
+  return [set && set !== res.best ? `You chose the ${set} regime, but the ${res.best} regime is cheaper by ${inr(res.both[set].payable - res.both[res.best].payable)}. If payroll will not change it now, you can choose it in your return, as long as you have no business income and file on time.` : "Choose the same regime in ADP as you use here.",
     special > 0 ? `Capital gains with special rates (${inr(special)}) usually have no ADP field. Pay advance tax on them.` : "", "Salary, bonus and RSU amounts paid through payroll are already in ADP. Do not enter them again.", "Declaring other income is optional. It lets payroll collect that tax for you."].filter(Boolean);
 }
 function compareTable() {
@@ -311,64 +277,165 @@ function advanceTable() {
 }
 const monthTable = () => table(["Month", ">Salary", ">Bonus", ">RSU", ">Total", ">TDS"], [...Object.entries(res.facts.by_month).filter(([m]) => m >= res.facts.first).map(([m, v]) => [monthName(m), inr(v.salary), inr(v.bonus), inr(v.rsu), inr(v.salary + v.bonus + v.rsu), inr(res.facts.tds[m] || 0)]),
   { sum: true, cells: ["Total", ...["salary", "bonus", "rsu"].map(k => inr(Object.entries(res.facts.by_month).filter(([m]) => m >= res.facts.first).reduce((a, [, v]) => a + v[k], 0))), inr(Object.entries(res.facts.by_month).filter(([m]) => m >= res.facts.first).reduce((a, [, v]) => a + v.salary + v.bonus + v.rsu, 0)), inr(Object.entries(res.facts.tds).filter(([m]) => m >= res.facts.first).reduce((a, [, v]) => a + v, 0))] }]);
-const next = () => { const i = FORMS.indexOf(page), n = FORMS[i + 1]; return `<div class="row end"><label class="tick"><input type="checkbox" id="done-${page}" data-done="${page}" ${S.done[page] ? "checked" : ""}>This section is complete, or I have nothing to add</label><a class="button main" href="#${n || "summary"}">${n ? `Next: ${ORDER.find(x => x[0] === n)[1]}` : "See the result"}</a></div>`; };
+// ---------- Interactive examples ----------
+const range = (k, min, max, step, label) => `<label class="field slide">${label}<input type="range" id="d-${k}" data-demo="${k}" min="${min}" max="${max}" step="${step}" value="${demo[k]}"></label>`;
+function rsuDemo() {
+  const { vest, now } = demo, a = vest * 900, d = (now - vest) * 900, top = Math.max(vest, now);
+  return `<div class="demo-bars"><div><b>${inr(a)}</b><i style="height:${vest / top * 120}px"></i><span>Value on vesting day</span></div><div class="${d < 0 ? "down" : "up"}"><b>${inr(now * 900)}</b><i style="height:${now / top * 120}px"></i><span>Value today</span></div></div>
+  <p>You pay salary tax on <b>${inr(a)}</b>. That stays the same whatever the price does next. ${d === 0 ? "The price has not moved, so there is nothing more to tax." : d > 0 ? `If you sell today, the extra <b>${inr(d)}</b> is a capital gain and is taxed separately.` : `If you sell today, you have a capital loss of <b>${inr(-d)}</b>. It can reduce other capital gains, but not your salary tax.`}</p>`;
+}
+const rsuCard = () => `<section class="card tint"><h3>See how it works</h3><p class="note">Example: 10 shares, with ₹90 for 1 dollar. Move the sliders.</p><div class="two"><div>${range("vest", 10, 100, 1, `Price on vesting day: <output id="o-vest">$${demo.vest}</output>`)}${range("now", 10, 100, 1, `Price today: <output id="o-now">$${demo.now}</output>`)}</div><div id="demo-rsu">${rsuDemo()}</div></div></section>`;
+const HOLD = [["listed_equity", "Indian shares or equity fund", 12], ["foreign_share", "Foreign shares, such as RSUs", 24], ["property", "House or land", 24], ["gold", "Gold", 24]];
+function holdDemo() {
+  const [, , n] = HOLD.find(h => h[0] === demo.asset), long = demo.months > n, eq = demo.asset === "listed_equity";
+  return `<div class="track"><i style="width:${n / 48 * 100}%">Short-term</i><i class="lt">Long-term</i><b style="inset-inline-start:${demo.months / 48 * 100}%"></b></div><p><span class="pill ${long ? "go" : "hot"}">${long ? "Long-term" : "Short-term"}</span> After ${demo.months} months, a profit is taxed at <b>${long ? eq ? "12.5%, and the first ₹1.25 lakh a year is free" : "12.5%" : eq ? "20%" : "your normal slab rate"}</b>.</p>`;
+}
+const holdCard = () => `<section class="card tint"><h3>Why the dates matter</h3><div class="two"><div><label class="field">I own<select id="d-asset" data-demo="asset">${HOLD.map(h => `<option value="${h[0]}" ${h[0] === demo.asset ? "selected" : ""}>${h[1]}</option>`).join("")}</select></label>${range("months", 1, 48, 1, `Held for: <output id="o-months">${demo.months} months</output>`)}</div><div id="demo-hold">${holdDemo()}</div></div></section>`;
+const lakh = v => v >= 1e7 ? `₹${+(v / 1e7).toFixed(2)} crore` : `₹${+(v / 1e5).toFixed(2)} lakh`;
+function slabs() {
+  const r = res.regime, x = res.both[r], income = x.income.normal, list = Tax.slabsFor(r, S.profile.person?.age || 30, rules), hue = ["#2fe0b0", "#c3f04d", "#ffd02f", "#ffb03a", "#ff8a73", "#ff9ad5", "#b9a5ff"];
+  let low = 0;
+  return `<section class="card"><h3>How your tax is built</h3><p class="note">Income is taxed in layers. A higher rate touches only the money inside its own layer.</p><div class="slabs">${list.map(([up, rate], i) => {
+    const from = low, inside = Math.max(0, Math.min(income, up || Infinity) - from), size = up ? up - from : Math.max(inside, 1); low = up;
+    return `<div><span>${up ? `${from ? lakh(from).replace(from < 1e7 && up < 1e7 ? " lakh" : "", "") : "₹0"} to ${lakh(up)}` : `Above ${lakh(from)}`}</span><b>${+(rate * 100).toFixed(1)}%</b><div class="bar"><i style="width:${inside / size * 100}%;background:${hue[i % 7]}"></i></div><strong>${inr(inside * rate)}</strong></div>`; }).join("")}</div>
+    <p class="note">${[x.rebate > 0 ? `A rebate removes ${inr(x.rebate)}.` : "", x.income.st196 + x.income.lt197 + x.income.lt198 + x.income.flat30 > 0 ? "Gains with their own rates are added separately." : "", x.surcharge > 0 ? `Surcharge adds ${inr(x.surcharge)}.` : "", `Cess, a 4% charge on the tax, adds ${inr(x.cess)}.`].filter(Boolean).join(" ")}</p></section>`;
+}
+
+// ---------- The frame around every screen ----------
+const answered = q => !!S.done[q.id] || (q.gate ? has(q.gate) : q.id === "you" ? S.profile.person?.age !== undefined : false);
+const trouble = q => q.gate && problems.some(([k]) => k === q.gate) || q.id === "you" && problems.some(([k]) => k === "person");
+const nextOpen = () => QS.find(q => !answered(q)) || QS.find(trouble);
+const stepDone = s => s.qs.every(answered);
+const ICON = {
+  about: '<circle cx="24" cy="17" r="9"/><path d="M7 43c1-11 8-16 17-16s16 5 17 16z"/>', pay: '<rect x="5" y="12" width="38" height="25" rx="4"/><circle cx="24" cy="24.500" r="6" fill="var(--c)"/><path d="M10 6h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+  extra: '<rect x="7" y="21" width="34" height="22" rx="3"/><rect x="4" y="13" width="40" height="9" rx="2"/><path d="M24 13v30M24 13c-4-11-15-9-11-2 2 3 8 2 11 2 3 0 9 1 11-2 4-7-7-9-11 2" fill="none" stroke="var(--c)" stroke-width="3"/>', shares: '<rect x="5" y="28" width="9" height="15" rx="2"/><rect x="19" y="19" width="9" height="24" rx="2"/><rect x="33" y="8" width="9" height="35" rx="2"/>',
+  savings: '<ellipse cx="24" cy="37" rx="17" ry="6.500"/><ellipse cx="24" cy="27" rx="17" ry="6.500" stroke="var(--c)" stroke-width="2.500"/><ellipse cx="24" cy="17" rx="17" ry="6.500" stroke="var(--c)" stroke-width="2.500"/>', invest: '<path d="M5 37 17 23l9 8L41 11" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 8h15v15z"/>',
+  home: '<path d="M4 23 24 5l20 18-3 3v17H7V26z"/><rect x="19" y="29" width="10" height="14" fill="var(--c)"/>', save: '<path d="M24 4 42 11v12c0 11-8 18-18 21C14 41 6 34 6 23V11z"/><path d="m16 24 6 6 11-12" fill="none" stroke="var(--c)" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  taxpaid: '<path d="M9 4h30v40l-5-4-5 4-5-4-5 4-5-4-5 4z"/><path d="M16 15h16M16 24h16" stroke="var(--c)" stroke-width="4" stroke-linecap="round"/>' };
+const icon = k => `<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">${ICON[k]}</svg>`;
+const TABS = [["home", "Home"], ["steps", "Steps"], ["result", "Result"], ["documents", "Upload"], ["agent", "Ask"]];
+const RESULT = [["result", "Overview"], ["adp", "Fill in ADP"], ["compare", "Compare"], ["monthly", "By month"]];
+const group = () => QS.some(q => q.id === page) ? "steps" : RESULT.some(r => r[0] === page) ? "result" : page;
+function taxbar() {
+  const b = $("#taxbar"), on = res && anyData();
+  b.hidden = !on;
+  if (!on) { last = null; return; }
+  const v = due(), pick = S.profile.adp_regime || "auto";
+  b.innerHTML = `<div class="total"><span>Tax this year</span><b id="total">${inr(last ?? v)}</b>${change ? `<em class="${change > 0 ? "up" : "down"}">${change > 0 ? "+" : "−"}${inr(Math.abs(change))}</em>` : ""}</div><div class="owe"><span>${res.balance < 0 ? "Refund expected" : "Still to pay"}</span><b>${inr(Math.abs(res.balance))}</b></div>
+    <div class="seg" role="group" aria-label="Tax regime">${[["new", "New regime"], ["old", "Old regime"], ["auto", "Cheaper"]].map(([k, t]) => `<button type="button" id="r-${k}" data-do="regime" data-r="${k}" aria-pressed="${pick === k}">${t}${k !== "auto" ? `<small>${inr(res.both[k].payable)}</small>` : `<small>${res.best === "new" ? "New" : "Old"}</small>`}</button>`).join("")}</div>`;
+  if (last !== null && last !== v && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+    const from = last, t0 = performance.now(), run = ++ticks, tick = t => { if (run !== ticks || !$("#total")) return; const k = Math.min(1, (t - t0) / 500); $("#total").textContent = inr(from + (v - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  } else $("#total").textContent = inr(v);
+  last = v;
+}
+let ticks = 0;
+const initials = n => n.trim().split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
+const callName = () => S.name || me.name.split(" ")[0] || "";
+function account() {
+  const n = callName();
+  $("#who").innerHTML = `${n ? `<span class="face">${esc(initials(n))}</span><span class="nm">${esc(n)}</span>` : `<span class="nm">${me.state === "in" ? "My account" : "Account"}</span>`}<i id="dot"></i>`;
+  status($("#saved").textContent.startsWith("Example") ? "" : $("#saved").textContent);
+}
+// The welcome pop-up. It waits until saved data has loaded, so it never asks someone twice.
+let welcomed = false;
+function welcome() {
+  account();
+  if (welcomed || S.name || example) return;
+  welcomed = true; hello();
+}
+function hello() {
+  const r = S.profile.adp_regime || "auto", d = $("#pop");
+  d.innerHTML = `<form id="hello"><h2>${S.name ? "Your details" : "Hi! What should we call you?"}</h2><div class="field"><label for="hello-name">Your name</label><input id="hello-name" autocomplete="given-name" maxlength="40" value="${esc(S.name || me.name.split(" ")[0] || "")}"></div>
+    <fieldset><legend>Which tax regime do you use?</legend>${[["auto", "Show me the cheaper one", "Best if you are not sure"], ["new", "New regime", "Lower rates, few deductions. This is the default."], ["old", "Old regime", "Counts rent, 80C, insurance and more"]].map(([k, a, b]) => `<label class="opt"><input type="radio" name="hello-r" id="hello-${k}" value="${k}" ${k === r ? "checked" : ""}><span><b>${a}</b>${b}</span></label>`).join("")}</fieldset>
+    <p class="note">${me.state === "in" ? "You are signed in with your Claude account. Your answers are saved to it, and other people cannot see them." : "You are not signed in, so your answers cannot be saved here. Sign in to claude.ai and open this page again to keep them."}</p><div class="row"><button class="go">${S.name ? "Save" : "Let's start"}</button><button type="button" class="quiet" data-do="close-pop">${S.name ? "Cancel" : "Skip"}</button></div></form>`;
+  if (!d.open) d.showModal();
+}
+function menu() {
+  const d = $("#pop"), n = callName();
+  d.innerHTML = `<div class="menu"><h2>${n ? esc(n) : "Your account"}</h2><p class="note">${me.state === "in" ? `Signed in with your Claude account${me.name ? ` (${esc(me.name)})` : ""}. ${blocked ? "Your access does not let you save here." : "Your answers are saved to this account. Anyone else who opens the app uses their own account and cannot see yours."}` : me.state === "wait" ? "Checking your sign-in." : "You are not signed in. Sign in to claude.ai and open this page again to save your answers."}</p><p id="menu-status">${esc($("#saved").textContent)}</p>
+    <button type="button" class="soft" data-do="rename">Change name or regime</button><a class="button soft" href="#words">Tax words explained</a><a class="button soft" href="#data">My data</a><a class="button soft" href="#skills">How the agent works</a><button type="button" class="quiet" data-do="close-pop">Close</button></div>`;
+  d.showModal();
+}
 
 // ---------- Screens ----------
+const adpKey = r => "adp:" + r.section, adpVal = r => typeof r.enter === "number" ? inr(r.enter) : r.enter;
+function adpList() {
+  const rows = Tax.adpRows(res), n = rows.filter(r => S.done[adpKey(r)] === adpVal(r)).length;
+  return `<p><b>${n} of ${rows.length}</b> entered</p><div class="meter"><i style="width:${n / rows.length * 100}%"></i></div><ul class="todo">${rows.map((r, i) => { const v = S.done[adpKey(r)], ok = v === adpVal(r); return `<li class="${ok ? "ok" : ""}"><label class="tick"><input type="checkbox" id="adp-${i}" data-adp="${i}" ${ok ? "checked" : ""}><span><b>${esc(r.section)}</b><small>${esc(r.law)}. Proof: ${esc(r.proof)}</small>${v && !ok ? `<small class="need">Changed since you entered ${esc(v)}</small>` : ""}</span></label><strong>${esc(adpVal(r))}</strong><button type="button" class="soft" data-do="copy-one" data-v="${typeof r.enter === "number" ? Math.round(r.enter) : esc(r.enter)}" aria-label="Copy ${esc(r.section)}">Copy</button></li>`; }).join("")}</ul>`;
+}
+const pageHead = (t, lead, c = "#ffd02f") => `<header class="hero" style="--c:${c}"><h1>${t}</h1>${lead ? `<p>${lead}</p>` : ""}</header>`;
+const resultTabs = () => `<nav class="tabs2" aria-label="Result">${RESULT.map(([k, t]) => `<a href="#${k}" ${k === page ? 'aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+const exampleNote = () => example ? `<div class="row"><span class="pill">Example with made-up figures</span><button type="button" class="soft" data-do="leave-example">Close the example</button></div>` : "";
+const empty = () => `${checks()}<section class="card"><h3>Nothing to show yet</h3><p>Answer a few questions first, or upload a payslip.</p><div class="row"><a class="button go" href="#you">Start the steps</a><a class="button soft" href="#documents">Upload a payslip</a></div></section>`;
+const NOW = { regime: () => { const r = S.profile.adp_regime || "auto", v = res && anyData();
+  return `<div class="choices three">${[["auto", "Show me the cheaper one", "The app works out both and uses the one with less tax."], ["new", "New regime", "Lower tax rates. You cannot claim rent, 80C or health insurance. This is what payroll uses unless you say otherwise."], ["old", "Old regime", "Higher rates, but rent, PF, 80C, insurance and home loan interest can bring the tax down."]].map(([k, a, b]) => `<button type="button" class="choice" data-do="regime" data-r="${k}" aria-pressed="${r === k}"><b>${a}</b><span>${b}</span>${v ? `<strong>${inr(res.both[k === "auto" ? res.best : k].payable)}</strong>` : ""}</button>`).join("")}</div><div class="words">${wordChip("regime")}${wordChip("slab")}${wordChip("standard_deduction")}</div>${["regime", "slab", "standard_deduction"].map(w => whyText("chip-" + w, w)).join("")}<p class="note">Tell your payroll the same choice in ADP.</p>`; },
+  you: () => object("person") };
+const EXTRA = {
+  salary: () => S.profile.salary?.length && S.profile.salary.every(r => r.from > "2026-04") ? `<div class="card"><label class="tick"><input type="checkbox" id="none-before" data-p="no_income_before_from_month" data-t="bool" ${S.profile.no_income_before_from_month ? "checked" : ""}>I had no income between April 2026 and my first month here</label></div>` : "",
+  awards: () => `<div id="awards-result">${awardsResult()}</div>`, held: () => `<p>Total invested: <b id="invested">${inr((S.profile.holdings || []).reduce((a, h) => a + (h.invested || 0), 0))}</b></p>` };
+const LEARN = { awards: rsuCard, sold: holdCard };
+const tdsForm = () => `<div class="card"><p class="note">Copy the tax from each payslip. Leave future months empty.</p><div class="grid small">${MONTHS.map(m => `<div class="field"><div class="top"><label for="tds-${m}">${monthName(m)}</label></div><input inputmode="decimal" id="tds-${m}" data-tds="${m}" value="${esc(show((S.profile.salary_tds || []).find(t => t.month === m)?.amount))}"></div>`).join("")}</div></div>`;
+function question(q) {
+  const s = STEPS[q.step], i = QS.findIndex(x => x.id === q.id), yes = q.gate && (has(q.gate) || opened.has(q.id)), no = q.gate && !yes && S.done[q.id];
+  const body = !q.gate ? NOW[q.id]() : yes ? (q.gate === "salary_tds" ? tdsForm() : OBJ[q.gate] ? object(q.gate) : list(q.gate)) + (EXTRA[q.id]?.() || "")
+    : `<div class="choices"><button type="button" class="choice" data-do="yes" data-q="${q.id}"><b>${esc(q.yes)}</b></button><button type="button" class="choice" data-do="no" data-q="${q.id}" aria-pressed="${!!no}"><b>${esc(q.no)}</b></button></div>`;
+  return `<div class="wizard" style="--c:${s.c}"><ol class="steps" aria-label="Steps">${STEPS.map((x, n) => `<li style="--c:${x.c}" class="${n === q.step ? "now" : stepDone(x) ? "done" : ""}"><a href="#${x.qs[0].id}" ${n === q.step ? 'aria-current="step"' : ""}><i></i><span>${x.name}</span></a></li>`).join("")}</ol>
+    <header class="ask"><div class="ic">${icon(s.id)}</div><div><p>Question ${i + 1} of ${QS.length}</p><h1>${esc(q.q)}</h1><p>${esc(q.lead)}</p></div></header>
+    <div class="body">${q.words ? `<div class="words">${q.words.map(wordChip).join("")}</div>${q.words.map(w => whyText("chip-" + w, w)).join("")}` : ""}${LEARN[q.id] && !yes ? LEARN[q.id]() : ""}${body}${LEARN[q.id] && yes ? LEARN[q.id]() : ""}
+    <div class="row help">${sampler ? `<button type="button" class="quiet" data-do="ask-about" data-q="${q.id}">Ask the agent to explain this</button>` : ""}<a href="#documents">Fill this from a document</a>${yes && !has(q.gate) ? `<button type="button" class="quiet" data-do="no" data-q="${q.id}">I don't have this</button>` : ""}</div></div>
+    <div class="go-bar">${i ? `<a class="button soft" href="#${QS[i - 1].id}">Back</a>` : `<a class="button soft" href="#home">Back</a>`}<button type="button" class="go" data-do="next" data-q="${q.id}">${!answered(q) && q.gate && !yes ? "Skip for now" : i === QS.length - 1 ? "See my result" : "Next"}</button></div></div>`;
+}
 const SCREEN = {
-  summary() {
-    if (!anyData()) return `<h2>Work out your tax and your ADP entries</h2><p>Give the app your income once. It sorts investments into long-term and short-term, compares both tax regimes and lists what to enter in ADP.</p>
-      <div class="start"><section><h3>Upload documents</h3><p>Payslips, ADP tax sheet, Form 16 or 130, RSU statements. The agent reads them and you approve each figure.</p><a class="button main" href="#documents">Upload documents</a></section>
-      <section><h3>Answer step by step</h3><p>Eight short sections, from salary to tax already paid. Leave any time; your answers are kept.</p><a class="button" href="#salary">Start with salary</a></section>
-      <section><h3>Look around first</h3><p>See a finished example with made-up figures, including dollar RSUs.</p><button data-do="example">Open the example</button></section></div>`;
-    if (!res) return `<h2>Summary</h2>${checks()}`;
-    const b = res.both, top = Math.max(b.new.payable, b.old.payable, 1), save = Math.abs(b.new.payable - b.old.payable), n = res.months_left.length, waiting = FORMS.filter(k => !S.done[k]);
-    return `<h2>${save ? `The ${res.best} regime saves you ${inr(save)}` : "Both regimes cost you the same"}</h2>${example ? `<div class="row"><span class="pill">Example with made-up figures</span><button data-do="leave-example">Close the example</button></div>` : ""}
-      <div class="versus">${["new", "old"].map(r => `<div class="${r === res.best ? "best" : ""}"><strong>${inr(b[r].payable)}</strong><span>${r === "new" ? "New" : "Old"} regime</span><i style="height:${Math.round(b[r].payable / top * 130)}px"></i></div>`).join("")}</div>
-      ${checks()}<h3>What happens next</h3><dl class="facts"><div><dt>Tax already paid</dt><dd>${inr(Object.values(res.credits).reduce((a, x) => a + x, 0))}</dd></div><div><dt>Payroll still has to deduct</dt><dd>${inr(res.payroll_left)}</dd></div><div><dt>${n ? `That is about, for ${n} month${n > 1 ? "s" : ""}` : "Months left"}</dt><dd>${n ? inr(res.payroll_left / n) + " a month" : "None"}</dd></div><div><dt>Not covered by payroll</dt><dd>${inr(res.outside_payroll)}</dd></div></dl>
-      ${advanceTable()}<div class="row"><a class="button main" href="#adp">See what to fill in ADP</a><button data-do="report">Download this result</button></div>
-      <h3>Income from your company</h3>${Object.keys(res.facts.by_month).length ? monthChart() : `<p class="note">No salary, bonus or RSUs entered yet.</p>`}
-      ${waiting.length && !example ? `<h3>Sections to finish</h3><div class="row">${waiting.map(k => `<a class="button" href="#${k}">${ORDER.find(x => x[0] === k)[1]}</a>`).join("")}</div>` : ""}`;
+  home() {
+    const n = QS.filter(answered).length, open = nextOpen(), name = callName(), on = anyData() || QS.some(q => q.id !== "regime" && answered(q));
+    return `<section class="welcome"><div><h1>${name ? `Hi ${esc(name)}, ` : ""}${n === QS.length ? "your answers are complete" : on ? "let's carry on" : `${name ? "let's" : "Let's"} sort your tax`}</h1><p>${on ? `${n} of ${QS.length} questions answered.` : "Short questions, plain words. At the end you know your tax and what to type into ADP."}</p>
+      <div class="row"><a class="button go" href="#${n === QS.length && !open ? "result" : open.id}">${n === QS.length ? open ? "Fix what is missing" : "See my result" : on ? "Continue" : "Start"}</a><a class="button white" href="#documents">Upload a payslip</a>${on || example ? "" : `<button type="button" class="white" data-do="example">See an example</button>`}</div>${exampleNote()}</div>
+      <ol class="map">${STEPS.map((s, k) => { const d = s.qs.filter(answered).length, bad = s.qs.some(trouble); return `<li style="--c:${s.c}"><a href="#${s.qs[0].id}">${icon(s.id)}<b>${s.name}</b><span>${bad ? "Needs a look" : d === s.qs.length ? "Done" : d ? `${d} of ${s.qs.length}` : `Step ${k + 1}`}</span></a></li>`; }).join("")}</ol></section>
+      <section class="three-up"><div style="--c:#2fe0b0"><h3>Answer</h3><p>One question at a time. Say no and the app moves on.</p></div><div style="--c:#ffd02f"><h3>Understand</h3><p>Tap any ? to see what a tax word means and where to find it.</p></div><div style="--c:#ff9ad5"><h3>Fill in ADP</h3><p>Tick off each entry as you type it into ADP.</p></div></section>`;
   },
-  adp: () => `<h2>What to fill in ADP</h2>${res && anyData() ? `<p>Match each row to the nearest section on your ADP screen. Employers use different labels.</p>${checks()}${adpTable()}<ul>${adpNotes().map(x => `<li>${esc(x)}</li>`).join("")}</ul>${advanceTable()}<div class="row"><button data-do="copy-adp">Copy this list</button><button data-do="report">Download this result</button></div>
-      <h3>Regime chosen in ADP now</h3><div class="grid">${field("x", pick("adp_regime", "Regime in ADP", [["new", "New regime"], ["old", "Old regime"]]), S.profile).replaceAll("x.adp_regime", "adp_regime")}</div>` : empty()}`,
-  compare: () => `<h2>Compare regimes</h2>${res && anyData() ? `${compareTable()}${res.both.old.deductions.length ? `<h3>Deductions used in the old regime</h3>${table(["Deduction", ">Amount"], res.both.old.deductions.map(d => [esc(d[0]), inr(d[1])]), "")}` : ""}${res.both.new.deductions.length ? `<p>New regime: ${res.both.new.deductions.map(d => `${esc(d[0])} ${inr(d[1])}`).join("; ")}.</p>` : ""}` : empty()}`,
-  monthly: () => `<h2>Month by month</h2><div class="grid">${field("x", pick("from_month", "Show income from", M, { def: "2026-04" }), S.profile).replaceAll("x.from_month", "from_month")}</div><p class="note">This changes only the list below. Tax always counts the whole year.</p>${res && Object.keys(res.facts.by_month).length ? monthChart() + monthTable() : empty()}`,
-  salary: () => `<h2>You and your salary</h2>${object("person")}<h3>Monthly salary</h3>${list("salary")}
-      <label class="tick"><input type="checkbox" id="none-before" data-p="no_income_before_from_month" data-t="bool" ${S.profile.no_income_before_from_month ? "checked" : ""}>I had no income between April 2026 and my first month here</label>
-      <h3>Previous employer this tax year</h3><p class="note">Only if you changed jobs after 1 April 2026.</p>${object("previous_employer")}${next()}`,
-  bonus: () => `<h2>STI, LTI and bonuses</h2><p>Add amounts already paid and those you expect by March 2027. LTI paid in shares goes under share awards.</p>${list("one_time")}${next()}`,
-  awards: () => `<h2>RSUs and share awards</h2><p>Add each grant once. For example, shares granted in November 2025 that vest after 1 year, then yearly, in 3 parts.</p>${list("rsu_grants")}<div id="awards-result">${awardsResult()}</div>${next()}`,
-  interest: () => `<h2>Interest and dividends</h2><h3>Fixed deposits</h3>${list("fixed_deposits")}<h3>Everything else you earned</h3>${list("other_income")}<h3>Tax paid abroad</h3><p class="note">For example, US tax withheld on dividends from your company shares.</p>${object("foreign_tax")}${next()}`,
-  investments: () => `<h2>Investments</h2><p>Enter the dates. The app decides long-term or short-term.</p><h3>Sold this tax year</h3>${list("capital_gains")}<h3>Still holding</h3>${list("holdings")}${(S.profile.holdings || []).length ? `<p>Total invested in these: <b id="invested">${inr(S.profile.holdings.reduce((a, h) => a + (h.invested || 0), 0))}</b></p>` : ""}<h3>Losses from earlier returns</h3>${object("losses_brought_forward")}${next()}`,
-  house: () => `<h2>House and rent</h2><h3>Rent you pay</h3><p class="note">HRA relief counts only in the old regime.</p>${list("rent")}<h3>Houses you own</h3>${list("house_properties")}${next()}`,
-  deductions: () => `<h2>Deductions</h2><p>These lower tax only in the old regime. Enter them anyway, so the app can compare. PF from your salary is already counted.</p>${object("deductions")}${next()}`,
-  paid: () => `<h2>Tax already paid</h2><h3>TDS on each payslip</h3><p class="note">Leave future months empty.</p><div class="grid">${MONTHS.map(m => `<label>${monthName(m)}<input inputmode="decimal" id="tds-${m}" data-tds="${m}" value="${esc(show((S.profile.salary_tds || []).find(t => t.month === m)?.amount))}"></label>`).join("")}</div><h3>Other tax payments</h3>${list("taxes_paid")}${next()}`,
-  documents: () => `<h2>Upload documents</h2><p>Payslips, ADP tax sheet, Form 16 or 130, Form 26AS or 168, RSU grant and vesting statements, capital gains reports, bank interest certificates.</p>
-      ${sampler ? `<div class="drop" id="drop"><b>Drop files here</b><label class="button main">Choose files<input type="file" id="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.txt" hidden></label><span class="note">PDF, image, Excel or CSV</span></div>` : `<p class="need">Document reading needs Claude, which is not available in this view. Open this page signed in to claude.ai, or enter the figures yourself.</p>`}
-      <p class="note">The file itself is not saved. Claude reads its content and only the figures you approve are kept. The app tries to remove PAN, Aadhaar and account numbers from text first; it cannot do that in photos or scans.</p>
-      ${docs.map((d, i) => `<section class="item"><header><h4>${esc(d.name)}</h4></header><p class="${d.bad ? "need" : "note"}">${esc(d.state)}</p>${d.locked ? `<div class="row"><label>Document password<input type="password" id="pw-${i}" autocomplete="off"></label><button data-do="unlock" data-i="${i}" style="align-self:end">Open</button></div><p class="note">The password is used only in this browser. It is not saved or sent.</p>` : ""}</section>`).join("")}${reviewBox()}`,
-  agent: () => `<h2>Ask the agent</h2>${sampler ? `<p>It knows what you have entered, asks for what is missing and can prepare changes. Nothing changes until you approve it.</p>
-      <div class="chat" id="chat">${chat.length ? chat.map(m => `<div class="msg ${m.role}">${esc(m.text)}</div>`).join("") : `<div class="row">${["Start my tax interview", "What is still missing?", "What should I fill in ADP?", "My RSU price has fallen since vesting. What tax do I pay?"].map(q => `<button data-do="ask" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}</div>${reviewBox()}
-      <form id="ask-form"><label>Your message<textarea id="ask-text" rows="3"></textarea></label><div class="row" style="margin-top:10px"><button class="main" ${busy ? "disabled" : ""}>Send</button>${busy ? `<button type="button" data-do="stop">Stop</button>` : ""}${chat.length && !busy ? `<button type="button" class="quiet" data-do="clear-chat">Clear chat</button>` : ""}</div></form><p class="note">The chat is not saved when you close the page. Approved figures are.</p>` : `<p class="need">The agent needs Claude, which is not available in this view. Open this page signed in to claude.ai. Everything else works without it.</p>`}`,
-  skills: () => `<h2>Agent skills and rules</h2><p>The agent follows these skill files. They are the same files as in the <a href="${REPO}">GitHub repository</a>.</p>${Object.values(skills).map(s => `<details><summary>${esc(s.name)}</summary><p>${esc(s.about)}</p><pre>${esc(s.text)}</pre></details>`).join("")}
-      <h3>Tax rules in use</h3><p>${esc(rules.law)}. Last checked ${dateName(rules.last_verified)}.</p>${limits.webSearch ? `<div><button data-do="lookup" ${busy ? "disabled" : ""}>Look for rule changes</button></div><p class="note">Searches the web. It sends none of your figures and does not change the calculation.</p>` : ""}${lookup ? `<div class="msg assistant">${esc(lookup.text)}</div>${lookup.sources?.length ? `<ul>${lookup.sources.filter(s => /^https:\/\//.test(s.url)).map(s => `<li><a href="${esc(s.url)}">${esc(s.title || s.url)}</a></li>`).join("")}</ul>` : ""}` : ""}
-      <h3>Sources</h3><ul>${Object.entries(rules.sources).map(([k, u]) => `<li><a href="${esc(u)}">${esc(k.replaceAll("_", " "))}</a></li>`).join("")}</ul>`,
-  data: () => `<h2>Your data</h2><p>Your figures are saved in this app under your own Claude account. Other people who open the link cannot see them. Uploaded files are not kept, and nothing goes to GitHub.</p>
-      <p>When you upload a document or ask the agent, its content and your figures go to Claude to answer you.</p><div class="row">${downloads ? `<button data-do="backup">Download a copy</button>` : `<button data-do="copy-data">Copy my data</button>`}<label class="button">Restore from a copy<input type="file" id="restore" accept=".json" hidden></label><button class="danger" data-do="erase">Erase everything</button></div><div id="erase-box"></div>`,
+  result() {
+    if (!anyData()) return pageHead("Your result", "") + empty();
+    if (!res) return pageHead("Your result", "") + resultTabs() + checks();
+    const r = res.regime, x = res.both[r], o = r === "new" ? "old" : "new", save = res.both[o].payable - x.payable, share = x.total_income ? Math.min(100, x.payable / x.total_income * 100) : 0, left = QS.filter(q => !answered(q)).length, n = res.months_left.length;
+    return `<header class="hero" style="--c:#2fe0b0">${left || !view.className ? "" : `<div class="confetti" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 6) * 90}ms;--c:${STEPS[i % 9].c}"></i>`).join("")}</div>`}<p>${callName() ? `${esc(callName())}, your` : "Your"} tax for April 2026 to March 2027</p><h1 class="huge">${inr(x.payable)}</h1><p>${r === "new" ? "New" : "Old"} regime. ${save > 0 ? `That is ${inr(save)} less than the ${o} regime.` : save < 0 ? `The ${o} regime would save you ${inr(-save)}.` : "Both regimes cost the same."}</p>${save < 0 ? `<button type="button" class="go" data-do="regime" data-r="auto">Switch to the ${o} regime</button>` : ""}</header>${resultTabs()}${exampleNote()}
+      ${left && !example ? `<div class="warn"><b>${left} question${left > 1 ? "s" : ""} still open.</b> <a href="#${nextOpen().id}">Continue</a> for a more exact result.</div>` : ""}${checks()}
+      <section class="card"><h3>Out of every ₹100 you are taxed on</h3><div class="hundred"><i style="width:${share}%"></i></div><p><b>₹${share.toFixed(share < 10 ? 1 : 0)}</b> goes to tax and <b>₹${(100 - share).toFixed(share < 10 ? 1 : 0)}</b> stays with you.</p></section>
+      ${slabs()}<section class="card"><h3>What happens next</h3><dl class="facts"><div><dt>Already paid</dt><dd>${inr(Object.values(res.credits).reduce((a, v) => a + v, 0))}</dd></div><div><dt>Your company will still cut</dt><dd>${inr(res.payroll_left)}</dd>${n && res.payroll_left ? `<dd class="sub">About ${inr(res.payroll_left / n)} a month for ${n} month${n > 1 ? "s" : ""}</dd>` : ""}</div><div><dt>${res.balance < 0 ? "Refund after filing" : "You pay yourself"}</dt><dd>${inr(res.balance < 0 ? -res.balance : res.outside_payroll)}</dd></div></dl>${advanceTable()}</section>
+      <div class="row"><a class="button go" href="#adp">Now fill in ADP</a><button type="button" class="soft" data-do="report">Download this result</button></div>`;
+  },
+  adp: () => pageHead("Fill in ADP", "Keep ADP open beside this. Type each amount, then tick it here.", "#ffd02f") + resultTabs() + (res && anyData() ? `${checks()}<section class="card">${adpList()}</section><section class="card"><h3>Good to know</h3><ul>${["Your ADP screen may use different names. Pick the nearest section.", ...adpNotes()].map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>${advanceTable() ? `<section class="card">${advanceTable()}</section>` : ""}<div class="row"><button type="button" class="soft" data-do="copy-adp">Copy the whole list</button><button type="button" class="soft" data-do="report">Download</button></div>` : empty()),
+  compare() {
+    const head = pageHead("New or old regime?", "The same income, worked out both ways.", "#5cc8ff") + resultTabs();
+    if (!res || !anyData()) return head + empty();
+    const top = Math.max(res.both.new.payable, res.both.old.payable, 1);
+    return `${head}<div class="versus">${["new", "old"].map(k => `<button type="button" class="choice" data-do="regime" data-r="${k}" aria-pressed="${res.regime === k}"><b>${k === "new" ? "New" : "Old"} regime</b><strong>${inr(res.both[k].payable)}</strong><i style="height:${Math.round(res.both[k].payable / top * 110)}px"></i><span>${k === res.best ? "Cheaper for you" : `${inr(res.both[k].payable - res.both[res.best].payable)} more`}</span></button>`).join("")}</div>
+      <section class="card"><h3>Line by line</h3>${compareTable()}</section>${["new", "old"].filter(k => res.both[k].deductions.length).map(k => `<section class="card"><h3>Deductions counted in the ${k} regime</h3>${table(["Deduction", ">Amount"], res.both[k].deductions.map(d => [esc(d[0]), inr(d[1])]), "")}</section>`).join("")}`;
+  },
+  monthly: () => pageHead("Month by month", "Everything your company gave you.", "#ff9ad5") + resultTabs() + (res && Object.keys(res.facts.by_month).length ? `<section class="card"><div class="grid">${field("x", pick("from_month", "Show income from", M, { def: "2026-04" }), S.profile).replaceAll("x.from_month", "from_month")}</div><p class="note">This changes only what is listed. Tax always counts the whole year.</p>${monthChart()}</section><section class="card">${monthTable()}</section>` : empty()),
+  documents: () => pageHead("Upload and relax", "The agent reads your payslip and fills in the answers. You approve every figure.", "#ffb03a") + `<section class="card">${sampler ? `<div class="drop" id="drop"><b>Drop files here</b><label class="button go">Choose files<input type="file" id="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.txt" hidden></label><span class="note">PDF, photo, Excel or CSV</span></div>` : `<p class="need">Reading documents needs Claude, which is not available in this view. Open this page signed in to claude.ai, or answer the questions yourself.</p>`}
+      <p><b>Good files to start with:</b> payslips, ADP tax sheet, Form 16 or 130, Form 26AS or 168, RSU vesting statement, capital gains report, bank interest certificate.</p><p class="note">The file itself is not saved. Claude reads its content, and only figures you approve are kept. The app tries to remove PAN, Aadhaar and account numbers from text first; it cannot do that in photos or scans.</p></section>
+      ${docs.map((d, i) => `<section class="card"><header><h3>${esc(d.name)}</h3></header><p class="${d.bad ? "need" : "note"}">${esc(d.state)}</p>${d.locked ? `<div class="row"><label class="field">Document password<input type="password" id="pw-${i}" autocomplete="off"></label><button type="button" class="go low" data-do="unlock" data-i="${i}">Open</button></div><p class="note">The password is used only in this browser. It is not saved or sent.</p>` : ""}</section>`).join("")}${reviewBox()}`,
+  agent: () => pageHead("Ask me anything", "I know your answers and can explain, calculate or fill things in. Nothing changes until you approve it.", "#b9a5ff") + (sampler ? `<div class="chat" id="chat">${chat.length ? chat.map(m => `<div class="msg ${m.role}">${esc(m.text)}</div>`).join("") : `<div class="row">${["Interview me step by step", "What is still missing?", "Explain the new and old regime simply", "What should I fill in ADP?", "My RSU price fell after vesting. What tax do I pay?"].map(q => `<button type="button" class="chip" data-do="ask" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}</div>${reviewBox()}
+      <form id="ask-form"><div class="field"><label for="ask-text">Your message</label><textarea id="ask-text" rows="2"></textarea></div><div class="row"><button class="go" ${busy ? "disabled" : ""}>Send</button>${busy ? `<button type="button" class="soft" data-do="stop">Stop</button>` : ""}${chat.length && !busy ? `<button type="button" class="quiet" data-do="clear-chat">Clear chat</button>` : ""}</div></form><p class="note">The chat is cleared when you close the page. Approved figures are kept.</p>` : `<section class="card"><p class="need">The agent needs Claude, which is not available in this view. Open this page signed in to claude.ai. Everything else works without it.</p></section>`),
+  words: () => pageHead("Tax words, made simple", "Every word this app uses, in plain language.", "#c3f04d") + `<div class="field"><label for="find">Find a word</label><input id="find" type="search" data-find placeholder="Such as RSU or HRA"></div><dl class="dict">${Object.values(WORDS).sort((a, b) => a[0].localeCompare(b[0])).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>${rsuCard()}${holdCard()}`,
+  skills: () => pageHead("How the agent works", "The agent follows these skill files.", "#6fe7e7") + `<section class="card"><p>They are the same files as in the <a href="${REPO}">GitHub repository</a>.</p>${Object.entries(skills).map(([k, s]) => `<details data-keep="sk-${k}" ${keepOpen.has("sk-" + k) ? "open" : ""}><summary>${esc(s.name)}</summary><p>${esc(s.about)}</p><pre>${esc(s.text)}</pre></details>`).join("")}</section>
+      <section class="card"><h3>Tax rules in use</h3><p>${esc(rules.law)}. Last checked ${dateName(rules.last_verified)}.</p>${limits.webSearch ? `<div><button type="button" class="soft" data-do="lookup" ${busy ? "disabled" : ""}>Look for rule changes</button></div><p class="note">Searches the web. It sends none of your figures and does not change the calculation.</p>` : ""}${lookup ? `<div class="msg assistant">${esc(lookup.text)}</div>${lookup.sources?.length ? `<ul>${lookup.sources.filter(s => /^https:\/\//.test(s.url)).map(s => `<li><a href="${esc(s.url)}">${esc(s.title || s.url)}</a></li>`).join("")}</ul>` : ""}` : ""}<h4>Sources</h4><ul>${Object.entries(rules.sources).map(([k, u]) => `<li><a href="${esc(u)}">${esc(k.replaceAll("_", " "))}</a></li>`).join("")}</ul></section>`,
+  data: () => pageHead("My data", "What is kept, and how to take it with you.", "#ff8a73") + `<section class="card"><p>${me.state === "in" ? "Your answers are saved in this app under your Claude account. Anyone else who opens the app signs in with their own Claude account and cannot see yours." : "You are not signed in, so nothing is saved after you close this page."} Uploaded files are not kept, and nothing goes to GitHub.</p><p>When you upload a document or ask the agent, its content and your answers go to Claude to answer you.</p><div class="row">${downloads ? `<button type="button" class="go" data-do="backup">Download a copy</button>` : `<button type="button" class="go" data-do="copy-data">Copy my data</button>`}<label class="button soft">Restore from a copy<input type="file" id="restore" accept=".json" hidden></label><button type="button" class="quiet red" data-do="erase">Erase everything</button></div><div id="erase-box"></div></section>`,
 };
-const empty = () => checks() + `<p>Add your salary or upload a payslip to see this.</p><div class="row"><a class="button main" href="#salary">Add salary</a><a class="button" href="#documents">Upload documents</a></div>`;
 function render(focus) {
   focus = focus === true;
-  const active = document.activeElement?.id, typed = $("#ask-text")?.value;
-  $("#nav").innerHTML = VIEWS.map(([g, items]) => `<h2>${g}</h2>${items.map(([k, t]) => `<a href="#${k}" ${k === page ? 'aria-current="page"' : ""}>${t}${S.done[k] ? "<span>Done</span>" : ""}</a>`).join("")}`).join("");
-  $("#jump-select").innerHTML = VIEWS.map(([g, items]) => `<optgroup label="${g}">${items.map(([k, t]) => `<option value="${k}" ${k === page ? "selected" : ""}>${t}${S.done[k] ? " (done)" : ""}</option>`).join("")}</optgroup>`).join("");
-  view.innerHTML = SCREEN[page]();
+  const active = document.activeElement?.id, typed = $("#ask-text")?.value, q = QS.find(x => x.id === page), g = group();
+  $("#tabs").innerHTML = TABS.map(([k, t]) => `<a href="#${k === "steps" ? q?.id || nextOpen()?.id || "you" : k}" ${k === g ? 'aria-current="page"' : ""}>${t}</a>`).join("");
+  view.className = focus ? "in" : "";
+  view.innerHTML = q ? question(q) : SCREEN[page]();
   if (typed && $("#ask-text")) $("#ask-text").value = typed;
-  lives(); strip();
+  lives(); taxbar();
   if (focus) { view.focus({ preventScroll: true }); scrollTo(0, 0); } else if (active) document.getElementById(active)?.focus({ preventScroll: true });
 }
 let shown = false;
-function route() { const h = location.hash.slice(1); page = SCREEN[h] ? h : "summary"; if ($("#notice").dataset.kind !== "load") notice(""); render(shown); shown = true; }
+const MOVED = { summary: "result", interest: "fd", investments: "sold", house: "rent", steps: "you" };
+function route() { let h = location.hash.slice(1); h = MOVED[h] || h; page = SCREEN[h] || QS.some(q => q.id === h) ? h : "home"; if ($("#pop").open && $("#pop .menu")) $("#pop").close(); if ($("#notice").dataset.kind !== "load") notice(""); change = 0; render(shown); shown = true; }
 
 // ---------- Reading what is typed ----------
 function number(s) {
@@ -400,14 +467,21 @@ function onInput(e) {
     const v = readNumber(t), l = (S.profile.salary_tds || []).filter(x => x.month !== d.tds);
     if (v !== undefined) l.push({ month: d.tds, amount: v });
     S.profile.salary_tds = l.sort((a, b) => a.month < b.month ? -1 : 1);
-  } else if (d.done) S.done[d.done] = t.checked;
+  } else if (d.adp) { const r = Tax.adpRows(res)[d.adp]; if (t.checked) S.done[adpKey(r)] = adpVal(r); else delete S.done[adpKey(r)]; changed(); render(); return; }
+  else if (d.demo) {
+    demo[d.demo] = d.demo === "asset" ? t.value : +t.value;
+    const o = $("#o-" + d.demo); if (o) o.textContent = d.demo === "months" ? `${t.value} months` : "$" + t.value;
+    if ($("#demo-rsu")) $("#demo-rsu").innerHTML = rsuDemo(); if ($("#demo-hold")) $("#demo-hold").innerHTML = holdDemo();
+    return;
+  } else if (d.find !== undefined) { const f = t.value.trim().toLowerCase(); document.querySelectorAll(".dict div").forEach(e => { e.hidden = !e.textContent.toLowerCase().includes(f); }); return; }
   else if (d.w) { whatIf[d.w] = d.w === "grant" ? t.value : readNumber(t); if (d.w === "grant") render(); else $("#w-out").innerHTML = sellNow(); return; }
   else return;
   changed(); lives();
-  if (page === "awards") {
+  if (page === "awards" && S.profile.rsu_grants) {
     document.querySelectorAll("[data-worth]").forEach(c => { const [i, n] = c.dataset.worth.split("."), v = parts(S.profile.rsu_grants[i]).find(x => x.n === +n); c.innerHTML = v ? worth(v) : ""; });
     if (!t.dataset.a) document.querySelectorAll("[data-parts]").forEach(b => { b.innerHTML = partRows(S.profile.rsu_grants[b.dataset.parts], +b.dataset.parts); });
-    $("#awards-result").innerHTML = awardsResult();
+    document.querySelectorAll("[data-line]").forEach(e => { e.innerHTML = timeline(S.profile.rsu_grants[e.dataset.line]); });
+    if ($("#awards-result")) $("#awards-result").innerHTML = awardsResult();
   }
   const inv = $("#invested"); if (inv) inv.textContent = inr(S.profile.holdings.reduce((a, h) => a + (h.invested || 0), 0));
 }
@@ -415,18 +489,26 @@ view.addEventListener("input", onInput);
 view.addEventListener("change", e => {
   const t = e.target;
   if (t.id === "file") { [...t.files].forEach(f => readDoc(f)); t.value = ""; }
-  if (t.id === "restore" && t.files[0]) t.files[0].text().then(x => { const d = JSON.parse(x); if (!isObj(d.profile)) throw 0; const p = checked(d.profile); remember(); example = false; S = { profile: p, done: isObj(d.done) ? d.done : {} }; changed(); render(); notice("Your copy was restored.", true); }).catch(() => notice("That file is not a copy made by this app, or it is damaged. Nothing was changed."));
+  if (t.id === "restore" && t.files[0]) t.files[0].text().then(x => { const d = JSON.parse(x); if (!isObj(d.profile)) throw 0; const p = checked(d.profile); remember(); example = false; S = { profile: p, done: migrate(isObj(d.done) ? d.done : {}), name: String(d.name || S.name || "").slice(0, 40) }; changed(); render(); notice("Your copy was restored.", true); }).catch(() => notice("That file is not a copy made by this app, or it is damaged. Nothing was changed."));
   if (t.dataset.t === "num" && t.getAttribute("aria-invalid") !== "true") t.value = show(readNumber(t), "plain" in t.dataset);
   // Some answers add or hide questions.
   const p = t.dataset.p || "";
-  if (t.tagName === "SELECT" && t.id !== "jump-select" && !t.dataset.w || /buy_date$/.test(p) || /rsu_grants\.\d+\.units$/.test(p) || t.dataset.done) setTimeout(render);  // after focus has moved to the next field
+  if (t.tagName === "SELECT" && !t.dataset.w && !t.dataset.demo || /buy_date$/.test(p) || /rsu_grants\.\d+\.units$/.test(p)) setTimeout(render);  // after focus has moved to the next field
 });
-$("#jump-select").addEventListener("change", e => { location.hash = e.target.value; });
+view.addEventListener("toggle", e => { const k = e.target.dataset?.keep; if (k) keepOpen[e.target.open ? "add" : "delete"](k); }, true);
 view.addEventListener("submit", e => { e.preventDefault(); const t = $("#ask-text"); const q = t.value.trim(); if (q) { t.value = ""; ask(q); } });
 view.addEventListener("keydown", e => { if (e.target.id === "ask-text" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 for (const n of ["dragover", "dragleave", "drop"]) view.addEventListener(n, e => { const z = e.target.closest("#drop"); if (!z) return; e.preventDefault(); z.classList.toggle("on", n === "dragover"); if (n === "drop") [...e.dataTransfer.files].forEach(f => readDoc(f)); });
 
 const DO = {
+  why(d) { const on = !openWhy.has(d.id); openWhy[on ? "add" : "delete"](d.id); document.querySelectorAll(`[data-do=why][data-id="${d.id}"]`).forEach(b => b.setAttribute("aria-expanded", on)); $(`#why-${d.id}`).hidden = !on; },
+  yes(d) { const q = QS.find(x => x.id === d.q); opened.add(q.id); delete S.done[q.id]; if (LIST[q.gate]) { remember(); (S.profile[q.gate] ??= []).push(clone(LIST[q.gate].blank)); } after(); view.focus({ preventScroll: true }); },
+  no(d) { opened.delete(d.q); S.done[d.q] = "no"; changed(); go(d.q); },
+  next(d) { const q = QS.find(x => x.id === d.q); if (!q.gate || has(q.gate)) { S.done[q.id] = "done"; changed(); } go(d.q); },
+  regime(d) { if (d.r === "auto") delete S.profile.adp_regime; else S.profile.adp_regime = d.r; S.done.regime = "done"; after(); },
+  "ask-about"(d) { const q = QS.find(x => x.id === d.q); location.hash = "agent"; ask(`Explain this question in simple words, what I need and where I find it: “${q.q}” ${q.lead}`); },
+  "close-pop"() { $("#pop").close(); }, menu, rename: hello,
+  "copy-one"(d) { copy(d.v); },
   add(d) { remember(); (S.profile[d.k] ??= []).push(clone(LIST[d.k].blank)); after(); },
   copy(d) { remember(); S.profile[d.k].splice(+d.i + 1, 0, clone(S.profile[d.k][d.i])); after(); },
   remove(d) { remember(); S.profile[d.k].splice(d.i, 1); after(); notice(`${LIST[d.k].one} removed.`, true); },
@@ -435,10 +517,10 @@ const DO = {
   "cut-date"(d) { remember(); S.profile.rsu_grants[d.i].installment_dates.pop(); after(); },
   "add-sale"(d) { (S.profile.rsu_grants[d.i].sales ??= []).push({}); after(); },
   "cut-sale"(d) { remember(); S.profile.rsu_grants[d.i].sales.splice(d.n, 1); after(); },
-  undo() { if (!undo.length) return; S = JSON.parse(undo.pop()); notice(""); after(); },
+  undo() { if (!undo.length) return; S = JSON.parse(undo.pop()); notice(""); after(); account(); },
   hush() { notice(""); },
-  async example() { const p = await (await fetch("example.json")).json(); delete p.as_of; example = true; keep = S; S = { profile: p, done: {} }; calc(); render(true); status(); },
-  "leave-example"() { example = false; S = keep; undo = []; whatIf = {}; calc(); render(true); status(); },
+  async example() { const p = await (await fetch("example.json")).json(); delete p.as_of; example = true; keep = S; S = { profile: p, done: Object.fromEntries(QS.map(q => [q.id, "done"])), name: S.name }; calc(); status(); location.hash = "result"; },
+  "leave-example"() { example = false; S = keep; undo = []; whatIf = {}; res = null; calc(); change = 0; status(); location.hash = "home"; render(true); },
   ask(d) { ask(d.q); }, stop() { stop?.abort(); }, "clear-chat"() { chat = []; review = null; render(); },
   apply() { const picked = review.changes.filter((_, i) => $(`#rv-${i}`)?.checked); remember(); const bad = applyChanges(S.profile, picked); review = null; after(); notice(bad.length ? `Some changes were left out: ${bad.join(" ")}` : `${picked.length} change${picked.length === 1 ? "" : "s"} saved.`, true); },
   dismiss() { review = null; render(); },
@@ -448,11 +530,14 @@ const DO = {
   "copy-data"() { copy(JSON.stringify(S)); },
   "copy-adp"() { copy(Tax.adpRows(res).map(r => `${r.section}: ${typeof r.enter === "number" ? inr(r.enter) : r.enter}`).join("\n")); },
   erase() { $("#erase-box").innerHTML = `<div class="warn"><p>This removes every figure you entered. Download a copy first if you may need it.</p><div class="row"><button class="danger" data-do="erase-now">Yes, erase everything</button></div></div>`; },
-  "erase-now"() { remember(); example = false; S = { profile: {}, done: {} }; after(); notice("Everything was erased.", true); },
+  "erase-now"() { remember(); example = false; S = { profile: {}, done: {}, name: S.name }; opened.clear(); after(); notice("Everything was erased.", true); },
   lookup: lookUp,
 };
 let keep = S;
 const after = () => { changed(); render(); };
+const go = id => { const n = QS[QS.findIndex(q => q.id === id) + 1]; location.hash = n ? n.id : "result"; };
+$("#pop").addEventListener("submit", e => { e.preventDefault(); S.name = $("#hello-name").value.trim().slice(0, 40); const r = document.querySelector("[name=hello-r]:checked").value; if (r === "auto") delete S.profile.adp_regime; else S.profile.adp_regime = r; S.done.regime = "done"; $("#pop").close(); after(); account(); });
+$("#pop").addEventListener("click", e => { if (e.target.id === "pop") $("#pop").close(); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b && b.type !== "radio") DO[b.dataset.do](b.dataset, b); });
 view.addEventListener("change", e => { if (e.target.dataset.do === "pattern") DO.pattern(e.target.dataset, e.target); });
 async function copy(t) { try { await navigator.clipboard.writeText(t); notice("Copied."); } catch { notice("Copying was blocked by the browser."); } }
@@ -462,7 +547,7 @@ async function offer(filename, data, type) {
 }
 function reportHtml() {
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Tax estimate ${YEAR}</title><style>body{font:15px/1.5 system-ui;max-width:860px;margin:32px auto;padding:0 16px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px;border-bottom:1px solid #ccc}.n{text-align:right}.sum{font-weight:600}</style>
-  <h1>Tax estimate for ${YEAR}</h1><p>Made on ${dateName(today())}. Estimate only.${example ? " Example with made-up figures." : ""}</p><p><b>${inr(res.both[res.best].payable)}</b> in the ${res.best} regime. ${res.balance < 0 ? "Refund expected" : "Still to pay"}: <b>${inr(Math.abs(res.balance))}</b>.</p>${checks()}<h2>What to fill in ADP</h2>${adpTable()}<ul>${adpNotes().map(x => `<li>${esc(x)}</li>`).join("")}</ul>${advanceTable()}<h2>Both regimes</h2>${compareTable()}<h2>Month by month</h2>${monthTable()}
+  <h1>Tax estimate for ${YEAR}</h1><p>Made on ${dateName(today())}. Estimate only.${example ? " Example with made-up figures." : ""}</p><p><b>${inr(due())}</b> in the ${res.regime} regime. ${res.balance < 0 ? "Refund expected" : "Still to pay"}: <b>${inr(Math.abs(res.balance))}</b>.</p>${checks()}<h2>What to fill in ADP</h2>${adpTable()}<ul>${adpNotes().map(x => `<li>${esc(x)}</li>`).join("")}</ul>${advanceTable()}<h2>Both regimes</h2>${compareTable()}<h2>Month by month</h2>${monthTable()}
   ${res.facts.vests.length ? `<h2>Share awards</h2>${table(["Award", "Vests", ">Shares", ">Taxed as salary"], res.facts.vests.map(v => [`${esc(v.grant)}, part ${v.n}`, dateName(v.date), show(v.units), inr(v.value) + (v.estimated ? " (estimate)" : "")]))}` : ""}${res.facts.gains.length ? `<h2>Investments sold</h2>${table(["Investment", "Type", ">Gain or loss"], res.facts.gains.map(g => [esc(g.name), g.long_term ? "Long-term" : "Short-term", inr(g.gain)]))}` : ""}</html>`;
 }
 
@@ -531,7 +616,7 @@ const words = (s, v) => isObj(v) ? Object.entries(v).map(([k, x]) => `${label(s,
 function reviewBox() {
   if (!review) return "";
   const verb = { add: "Add", replace: "Replace", remove: "Remove", set: "Set" };
-  return `<section class="review" id="review"><h3 style="margin:0">Check these figures</h3>${review.note ? `<p>${esc(review.note)}</p>` : ""}${review.changes.map((c, i) => `<label class="tick"><input type="checkbox" id="rv-${i}" checked><span><b>${verb[c.action]} ${esc(SECTION[c.section].toLowerCase())}${c.index !== undefined && c.action !== "add" ? ` ${c.index + 1}` : ""}</b>${c.value !== undefined ? `<br>${esc(words(c.section, c.value))}` : ""}${c.why ? `<br><small class="note">${esc(c.why)}</small>` : ""}</span></label>`).join("")}<div class="row"><button class="main" data-do="apply">Save the ticked figures</button><button data-do="dismiss">Discard</button></div></section>`;
+  return `<section class="review" id="review"><h3>Check these figures</h3>${review.note ? `<p>${esc(review.note)}</p>` : ""}${review.changes.map((c, i) => `<label class="tick"><input type="checkbox" id="rv-${i}" checked><span><b>${verb[c.action]} ${esc(SECTION[c.section].toLowerCase())}${c.index !== undefined && c.action !== "add" ? ` ${c.index + 1}` : ""}</b>${c.value !== undefined ? `<br>${esc(words(c.section, c.value))}` : ""}${c.why ? `<br><small class="note">${esc(c.why)}</small>` : ""}</span></label>`).join("")}<div class="row"><button type="button" class="go" data-do="apply">Save the ticked figures</button><button type="button" class="soft" data-do="dismiss">Discard</button></div></section>`;
 }
 function propose(changes, note) {
   if (!Array.isArray(changes) || !changes.length) throw new Error("changes must be a list with at least one change");
@@ -545,11 +630,11 @@ function propose(changes, note) {
 
 // ---------- The agent ----------
 const FORMAT = `Changes are objects: {"section": "...", "action": "add"|"replace"|"remove" for list sections or "set" for the others, "index": zero-based position for replace and remove, "value": the entry, "why": "short source, such as Payslip Nov 2026"}.
-List sections: ${Object.keys(LIST).join(", ")}, salary_tds. "set" sections: ${Object.keys(OBJ).join(", ")}, from_month, adp_regime, no_income_before_from_month.
+List sections: ${Object.keys(LIST).join(", ")}, salary_tds. "set" sections: ${Object.keys(OBJ).join(", ")}, from_month, adp_regime (the regime the user chose; leave it unset to use the cheaper one), no_income_before_from_month.
 A replace value is the whole entry, including fields that stay the same. Adding a salary period replaces existing pay for the same months. Months are YYYY-MM, dates YYYY-MM-DD, amounts plain numbers in rupees, except award prices, which are in the award's currency.`;
-const brief = r => r && { best: r.best, new_regime_tax: r.both.new.payable, old_regime_tax: r.both.old.payable, still_to_pay: r.balance, payroll_still_to_deduct: r.payroll_left, not_covered_by_payroll: r.outside_payroll, advance_tax: r.advance, rsu_taxed_as_salary: r.facts.rsu_total,
+const brief = r => r && { cheaper_regime: r.best, regime_in_use: r.regime, new_regime_tax: r.both.new.payable, old_regime_tax: r.both.old.payable, still_to_pay: r.balance, payroll_still_to_deduct: r.payroll_left, not_covered_by_payroll: r.outside_payroll, advance_tax: r.advance, rsu_taxed_as_salary: r.facts.rsu_total,
   vests: r.facts.vests.map(v => ({ award: v.grant, part: v.n, date: v.date, units: v.units, unsold: v.left, value: v.value, estimate: v.estimated })), gains: r.facts.gains.map(g => ({ name: g.name, long_term: g.long_term, gain: g.gain, taxed: g.bucket })), adp_entries: Tax.adpRows(r), check_first: r.facts.warnings };
-const state = () => ({ today: today(), profile: S.profile, sections_marked_complete: Object.keys(S.done).filter(k => S.done[k]), entries_not_counted_yet: problems.map(([s, i, w]) => ({ section: s, index: i, why: w })), result: res ? brief(res) : { error } });
+const state = () => ({ today: today(), profile: S.profile, questions_open: QS.filter(q => !answered(q)).map(q => q.q), entries_not_counted_yet: problems.map(([s, i, w]) => ({ section: s, index: i, why: w })), result: res ? brief(res) : { error } });
 const skill = k => skills[k]?.text || "";
 const guide = () => `You are the tax agent inside the user's private tax app for Indian tax year ${YEAR} (Income-tax Act 2025). Follow the skill files below. They mention files and commands; in this app use your tools instead.
 
@@ -558,6 +643,7 @@ How to work here:
 - To record anything, call propose_changes. The user then sees a review box and must approve. Say "please check the figures below", never that they are saved.
 - In an interview ask at most five short questions at a time and record the answers with propose_changes before moving on.
 - Never invent a figure. Do not ask for PAN, Aadhaar, account numbers or passwords.
+- The user may be new to tax. Explain each tax word the first time you use it, with a small example.
 - Write plain text without Markdown symbols. Be brief and simple. Rupee amounts use Indian digit grouping.
 - These are estimates. Suggest a chartered accountant where the skill files say so.
 
@@ -687,11 +773,11 @@ async function start(saved) {
   } catch { view.innerHTML = `<h2>The tax rules did not load</h2><p>Check your connection and reload the page.</p>`; return; }
   await Promise.all(files.map(async ([k, name]) => { try { const t = await (await grab(`skills/${k}.txt`)).text(); skills[k] = { name, about: t.match(/^description: (.*)$/m)?.[1] || "Fields used by the calculator.", text: t.replace(/^---[\s\S]*?---\s*/, "") }; } catch { /* the agent still works without one file */ } }));
   skills = Object.fromEntries(files.filter(([k]) => skills[k]).map(([k]) => [k, skills[k]]));
-  if (saved?.S && isObj(saved.S.profile)) { S = saved.S; example = !!saved.example; keep = saved.keep || keep; chat = saved.chat || []; review = saved.review || null; dirty = !!saved.dirty; mine = !!saved.ready; }
-  calc(); route(); status(); connect();
+  if (saved?.S && isObj(saved.S.profile)) { S = saved.S; welcomed = !!saved.welcomed; (saved.opened || []).forEach(x => opened.add(x)); example = !!saved.example; keep = saved.keep || keep; chat = saved.chat || []; review = saved.review || null; dirty = !!saved.dirty; mine = !!saved.ready; }
+  calc(); route(); account(); connect();
   addEventListener("hashchange", route);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => clone({ S, example, keep, chat: busy ? chat.slice(0, -1) : chat, review, dirty, ready }));
+hot?.snapshot?.(() => clone({ S, example, keep, chat: busy ? chat.slice(0, -1) : chat, review, dirty, ready, welcomed, opened: [...opened] }));
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 }
