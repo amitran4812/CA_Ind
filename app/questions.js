@@ -29,13 +29,13 @@ const LIST = {
   other_income: { one: "Income", add: "Add another income", blank: {}, title: r => Tax.OTHER[r.type] || "Income", intro: "Leave out FDs you entered above.", fields: [
     pick("type", "Type", Object.entries(Tax.OTHER), req), money("amount", "Amount this year, in rupees", req), date("date", "Date, if one payment"), money("tds", "TDS deducted"), text("note", "Note")] },
   capital_gains: { one: "Sale", add: "Add another sale", blank: {}, title: r => r.name || "Investment sold", intro: "Add one entry per purchase date. Each SIP instalment has its own date. RSU sales go under Share awards.", fields: [
-    text("name", "Name"), pick("asset", "What it was", ASSET, req), date("buy_date", "Bought on", req), money("cost", "Amount invested", req), date("sell_date", "Sold on", req), money("sale_value", "Sale value", req), money("expenses", "Charges"),
+    text("name", "Name"), pick("asset", "What it was", ASSET, req), date("buy_date", "Bought on", req), money("units", "Units", { plain: true }), money("cost", "Amount invested", req), date("sell_date", "Sold on", req), money("sale_value", "Sale value", req), money("expenses", "Charges"),
     money("fmv_31jan2018", "Total value on 31 Jan 2018", { when: r => ["listed_equity", "equity_mf"].includes(r.asset) && r.buy_date && r.buy_date <= "2018-01-31" }),
     money("indexed_cost", "Indexed cost", { hint: "Lets the app compare 20% with indexation", when: r => r.asset === "property" && r.buy_date && r.buy_date < "2024-07-23" }),
     money("exemption", "Reinvestment exemption", { hint: "Ask a CA for this figure", when: r => r.asset === "property" }),
     tick("stt_paid", "Sold on a stock exchange with STT paid", { def: true, when: r => ["listed_equity", "equity_mf", "reit_invit"].includes(r.asset) })] },
   holdings: { one: "Holding", add: "Add another investment", blank: {}, title: r => r.name || "Investment held", fields: [
-    text("name", "Name"), pick("asset", "What it is", ASSET, req), date("buy_date", "Bought on", req), money("invested", "Amount invested", req), money("current_value", "Value now")] },
+    text("name", "Name"), pick("asset", "What it is", ASSET, req), date("buy_date", "Bought on", req), money("units", "Units", { plain: true }), money("invested", "Amount invested", req), money("current_value", "Value now")] },
   house_properties: { one: "House", add: "Add another house", blank: { type: "self_occupied" }, title: r => r.name || "House", fields: [
     text("name", "Name"), pick("type", "Use", [["self_occupied", "I live in it"], ["let_out", "Rented out"]], req), money("interest", "Home loan interest this year"),
     money("rent", "Rent received this year", { when: r => r.type === "let_out" }), money("municipal_tax", "Municipal tax paid", { when: r => r.type === "let_out" })] },

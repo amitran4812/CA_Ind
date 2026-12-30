@@ -10,6 +10,13 @@ const inYear = d => d >= START && d <= END;
 const need = (ok, say) => { if (!ok) throw new Error(say); };
 const some = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""));
 
+// Purchases of the same investment, together. "units" is set only when every purchase is complete and has units.
+function groups(p) {
+  const out = new Map();
+  (p.holdings || []).forEach((r, i) => { const k = `${Sheet.norm(r.name) || "#" + i}|${r.asset || ""}`; if (!out.has(k)) out.set(k, { name: r.name || HELD[r.asset] || "Investment", asset: r.asset, lots: [] }); out.get(k).lots.push({ r, i }); });
+  return [...out.values()].map(g => ({ ...g, units: g.lots.every(l => l.r.units > 0 && l.r.asset && l.r.buy_date && l.r.invested !== undefined) ? g.lots.reduce((a, l) => a + l.r.units, 0) : 0 }));
+}
+
 // What each quick form asks. "v" holds the answers so far.
 function fields(kind, v, p, vests) {
   const date = (k, label) => ({ k, label, t: "date" }), num = (k, label, hint) => ({ k, label, t: "num", hint }), sel = (k, label, options) => ({ k, label, t: "select", options }), text = (k, label) => ({ k, label, t: "text" });
@@ -17,12 +24,15 @@ function fields(kind, v, p, vests) {
     const what = sel("what", "What did you invest in?", [["fd", "Fixed deposit"], ...ASSET.filter(a => a[0] !== "sgb_original_redeemed"), ["80c", "PPF, life insurance or other 80C"], ["nps", "NPS, from my own money"]]);
     if (v.what === "80c" || v.what === "nps") return [what, num("amount", "Amount, ₹", "Counts only in the old regime")];
     if (v.what === "fd") return [what, text("name", "Bank"), num("amount", "Amount, ₹"), date("date", "Opened on"), num("rate", "Interest rate, % a year"), date("maturity", "Matures on")];
-    return [what, text("name", "Name"), num("amount", "Amount you paid, ₹"), date("date", "Bought on")];
+    return [what, text("name", "Name"), num("amount", "Amount you paid, ₹"), date("date", "Bought on"), num("units", "Units", "Leave empty if you don't know. With units, selling a part is easier.")];
   }
+  if (kind === "edit") return [sel("asset", "What it is", ASSET), text("name", "Name"), date("buy_date", "Bought on"), num("invested", "Amount you paid, ₹"), num("units", "Units", "Leave empty if you don't know"), num("current_value", "Value now, ₹", "Leave empty if you don't know")];
   if (kind === "sell") {
-    const from = [...(p.holdings || []).map((h, i) => [`h${i}`, `${h.name || HELD[h.asset] || "Investment"}${h.buy_date ? `, bought ${new Date(h.buy_date + "T12:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}`, h]).filter(x => x[2].asset && x[2].buy_date && x[2].invested).map(x => x.slice(0, 2)),
+    const own = groups(p).filter(g => g.units), whole = new Set(own.flatMap(g => g.lots.map(l => l.i)));
+    const from = [...own.map(g => ["u" + g.lots[0].i, `${g.name}, ${+g.units.toFixed(4)} units`]), ...(p.holdings || []).map((h, i) => [`h${i}`, `${h.name || HELD[h.asset] || "Investment"}${h.buy_date ? `, bought ${new Date(h.buy_date + "T12:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}`, h]).filter((x, i) => !whole.has(i) && x[2].asset && x[2].buy_date && x[2].invested).map(x => x.slice(0, 2)),
       ...(p.rsu_grants || []).map((g, i) => [`g${i}`, `RSU shares: ${Tax.grantName(g)}`]), ["new", "Something not in my list"]];
     const what = sel("what", "What did you sell?", from), w = v.what || "";
+    if (w[0] === "u") { const g = own.find(g => "u" + g.lots[0].i === w), left = (g?.lots || []).filter(l => l.r.buy_date <= (v.date || "9")).reduce((a, l) => a + l.r.units, 0); return [what, date("date", "Sold on"), num("units", "Units you sold", `You had ${+left.toFixed(4)}. The oldest units count as sold first.`), num("amount", "Money you got in total, ₹"), num("expenses", "Charges, ₹", "Leave empty if none")]; }
     if (w[0] === "h") return [what, date("date", "Sold on"), num("amount", "Money you got, ₹"), sel("part", "How much of it did you sell?", [["all", "All of it"], ["some", "Only a part"]]), ...(v.part === "some" ? [num("cost", "What that part had cost you, ₹")] : []), num("expenses", "Charges, ₹", "Leave empty if none")];
     if (w[0] === "g") { const g = p.rsu_grants[+w.slice(1)], cur = g?.currency || "INR", left = (vests || []).filter(x => x.grant === Tax.grantName(g || {}) && x.date <= (v.date || "9")).reduce((a, x) => a + x.left, 0);
       return [what, date("date", "Sold on"), num("units", "Number of shares", v.date ? `${+left.toFixed(4)} vested and unsold` : ""), num("price", `Price per share, ${cur}`), ...(cur === "INR" ? [] : [num("fx", `Rupees for 1 ${cur}`)]), num("expenses", "Charges, ₹", "Leave empty if none")]; }
@@ -40,15 +50,25 @@ function fields(kind, v, p, vests) {
 function apply(p, kind, v, vests) {
   for (const f of fields(kind, v, p, vests)) if (!f.hint?.startsWith("Leave empty") && !["name", "note"].includes(f.k)) need(v[f.k] !== undefined && v[f.k] !== "", `Add: ${f.label.replace(/[?,].*$/, "").toLowerCase()}.`);
   need(!v.date || /^20\d\d-/.test(v.date), "Check the date.");
+  if (kind === "edit") { need(/^(19|20)\d\d-/.test(v.buy_date) && v.buy_date <= END, "Check the date."); const { i, ...r } = v; p.holdings[i] = some({ ...p.holdings[i], ...r }); for (const k of ["units", "current_value", "name"]) if (r[k] === undefined) delete p.holdings[i][k]; return "holdings"; }
   if (kind === "invest") {
     if (v.what === "80c" || v.what === "nps") { const k = v.what === "80c" ? "s123_80c" : "nps_own_80ccd1b"; p.deductions = { ...p.deductions, [k]: (p.deductions?.[k] || 0) + v.amount }; return "deductions"; }
     need(v.date <= END, "This app covers dates up to 31 March 2027.");
     if (v.what === "fd") { need(v.maturity > v.date, "The FD must mature after it was opened."); need(v.rate >= 1 && v.rate < 30, "Enter the rate as a percentage, such as 7."); (p.fixed_deposits ??= []).push(some({ bank: v.name, principal: v.amount, rate: v.rate, start: v.date, maturity: v.maturity, compounding: "quarterly" })); return "fixed_deposits"; }
-    (p.holdings ??= []).push(some({ name: v.name, asset: v.what, buy_date: v.date, invested: v.amount })); return "holdings";
+    (p.holdings ??= []).push(some({ name: v.name, asset: v.what, buy_date: v.date, units: v.units, invested: v.amount })); return "holdings";
   }
   need(inYear(v.date), "This app counts tax for April 2026 to March 2027, so the date must fall in that year.");
   if (kind === "sell") {
     if (v.what[0] === "g") { const g = p.rsu_grants[+v.what.slice(1)]; (g.sales ??= []).push(some({ date: v.date, units: v.units, price: v.price, fx: v.fx, expenses_inr: v.expenses })); return "rsu_grants"; }
+    if (v.what[0] === "u") {
+      const g = groups(p).find(g => "u" + g.lots[0].i === v.what); need(g && v.units > 0, "Enter the units you sold.");
+      const { parts, left } = Sheet.takeFirst(g.lots.map(l => l.r), v.units, v.date); need(!left, `You had only ${+(v.units - left).toFixed(4)} units on that date.`);
+      let got = v.amount, paid = v.expenses || 0;  // the last part takes what rounding leaves
+      parts.forEach((x, n) => { const last = n === parts.length - 1, part = t => Math.round(t * x.units / v.units * 100) / 100, a = last ? got : part(v.amount), e = last ? paid : part(v.expenses || 0); got = +(got - a).toFixed(2); paid = +(paid - e).toFixed(2);
+        (p.capital_gains ??= []).push(some({ name: x.lot.name, asset: x.lot.asset, buy_date: x.lot.buy_date, sell_date: v.date, units: x.units, cost: x.cost, sale_value: a, expenses: e || undefined })); });
+      p.holdings = p.holdings.filter(h => h.units !== 0); if (!p.holdings.length) delete p.holdings;
+      return "capital_gains";
+    }
     let sale = { name: v.name, asset: v.asset, buy_date: v.buy, cost: v.cost };
     if (v.what[0] === "h") {
       const i = +v.what.slice(1), h = p.holdings[i], part = v.part === "some";
@@ -96,5 +116,5 @@ function months(p, rules, regime) {
   let before = 0;
   return MONTHS.map(m => { const x = monthEnd(p, m, rules, regime); x.added = x.tax - before; before = x.tax; x.aside = Math.max(0, x.tax - x.paid); return x; });
 }
-return { fields, apply, events, months, lastDay };
+return { groups, fields, apply, events, months, lastDay };
 })();

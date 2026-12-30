@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = """
 const fs = require('fs');
-const code = ['engine', 'questions', 'portal'].map(f => fs.readFileSync(`app/${f}.js`, 'utf8')).join('\\n');
+const code = ['engine', 'questions', 'sheet', 'portal'].map(f => fs.readFileSync(`app/${f}.js`, 'utf8')).join('\\n');
 const [Tax, Portal] = new Function('module', code + ';return [Tax, Portal]')({});
 const rules = JSON.parse(fs.readFileSync('tax_engine/rules/2026-27.json')), today = '2026-12-30';
 const full = p => ({ as_of: today, person: { age: 30 }, ...p });

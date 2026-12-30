@@ -19,8 +19,8 @@ One JSON file per person per tax year. A complete example with made-up figures i
 | `fixed_deposits` | List: `bank`, `principal`, `rate` (7 means 7%), `start`, `maturity`, `compounding` (`quarterly` or `payout`), `tds` |
 | `house_properties` | List: `name`, `type` (`self_occupied` or `let_out`), yearly `rent`, `municipal_tax`, `interest` |
 | `rent` | Rent paid, list: `from`, `to`, `monthly`, `city` |
-| `capital_gains` | Sales, list: `name`, `asset`, `buy_date`, `sell_date`, `cost`, `sale_value`, `expenses`, `stt_paid`, `fmv_31jan2018` (total value, for equity bought by then), `indexed_cost` (property bought before 23 July 2024), `exemption` |
-| `holdings` | Still held, list: `name`, `asset`, `buy_date`, `invested`, `current_value` |
+| `capital_gains` | Sales, list: `name`, `asset`, `buy_date`, `sell_date`, `units` (optional), `cost`, `sale_value`, `expenses`, `stt_paid`, `fmv_31jan2018` (total value, for equity bought by then), `indexed_cost` (property bought before 23 July 2024), `exemption` |
+| `holdings` | Still held, list: `name`, `asset`, `buy_date`, `units` (optional), `invested`, `current_value`. One entry per purchase. Shares and fund units are sold oldest first |
 | `losses_brought_forward` | `short_term`, `long_term`, `house_property` |
 | `deductions` | `s123_80c` (excluding PF from salary), `nps_own_80ccd1b`, `health_self_80d`, `health_parents_80d`, `parents_senior`, `education_loan_80e`, `donations_80g_eligible`, `disability_80u_80dd`, `disease_80ddb`, `other_old_regime` |
 | `taxes_paid` | List: `date`, `type` (`advance`, `tcs`, `self_assessment`), `amount` |

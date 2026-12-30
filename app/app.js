@@ -6,7 +6,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 const pad = n => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const { YEAR, MONTHS, monthName, LIST, OBJ, MORE, SECTION, WORDS, MEANING, STEPS, QS, M, CUR, pick, date, money, text } = Ask;
+const { YEAR, MONTHS, monthName, LIST, OBJ, MORE, SECTION, WORDS, MEANING, STEPS, QS, M, CUR, pick, date, money, text, ASSET } = Ask;
 const dateName = d => new Date(d + "T12:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const REPO = "https://github.com/amitran4812/CA_Ind";
 
@@ -250,8 +250,11 @@ function sellNow() {
 
 // ---------- Result pieces ----------
 const table = (head, rows, cls = "stack") => `<div class="${cls === "scroll" ? "scroll" : "wide"}"><table class="${cls}"><thead><tr>${head.map(h => `<th class="${h[0] === ">" ? "n" : ""}">${h.replace(/^>/, "")}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr class="${r.sum ? "sum" : ""}">${(r.cells || r).map((c, i) => `<td data-l="${head[i].replace(/^>/, "")}" class="${head[i][0] === ">" ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+// A sheet can bring in many unfinished entries; name them in one line.
+const many = k => ["holdings", "capital_gains", "fixed_deposits"].includes(k) && problems.filter(p => p[0] === k).length > 2;
+const briefly = () => [...new Set(problems.map(p => p[0]))].filter(many).map(k => `${problems.filter(p => p[0] === k).length} entries under ${{ holdings: "investments you hold", capital_gains: "sales", fixed_deposits: "fixed deposits" }[k]} miss a detail${k === "holdings" ? "" : ", so they are not counted yet"}. Open My investments to complete them.`);
 function checks() {
-  const w = [...(res ? Slips.doubled(S.profile, res.facts.vests).map(o => `The shares taxed in ${monthName(o.date.slice(0, 7))} are counted twice: from your payslip and from your RSU entry. Remove one of them.`) : []), ...problems.map(([k, i, t]) => `${SECTION[k]}${LIST[k] && (S.profile[k] || []).length > 1 ? ` ${i + 1}` : ""}: ${t}`), ...(res?.facts.warnings || [])];
+  const w = [...(res ? Slips.doubled(S.profile, res.facts.vests).map(o => `The shares taxed in ${monthName(o.date.slice(0, 7))} are counted twice: from your payslip and from your RSU entry. Remove one of them.`) : []), ...briefly(),  ...problems.filter(([k]) => !many(k)).map(([k, i, t]) => `${SECTION[k]}${LIST[k] && (S.profile[k] || []).length > 1 ? ` ${i + 1}` : ""}: ${t}`), ...(res?.facts.warnings || [])];
   return (error ? `<div class="warn"><b class="need">The result cannot be calculated yet.</b><p>${esc(error)}</p></div>` : "") + (w.length ? `<div class="warn"><b>Worth checking</b><ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
 }
 function monthChart() {
@@ -354,12 +357,13 @@ function hello() {
 function menu() {
   const d = $("#pop"), n = callName();
   d.innerHTML = `<div class="menu"><h2>${n ? esc(n) : "Your account"}</h2><p class="note">${me.state === "in" ? `Signed in with your Claude account${me.name ? ` (${esc(me.name)})` : ""}. ${blocked ? "Your access does not let you save here." : "Your answers are saved to this account. Anyone else who opens the app uses their own account and cannot see yours."}` : me.state === "wait" ? "Checking your sign-in." : "You are not signed in. Sign in to claude.ai and open this page again to save your answers."}</p><p id="menu-status">${esc($("#saved").textContent)}</p>
-    <button type="button" class="soft" data-do="rename">Change name or regime</button><a class="button soft" href="#words">Tax words explained</a><a class="button soft" href="#data">My data</a><a class="button soft" href="#activity">My activity</a><a class="button soft" href="#skills">How the agent works</a><button type="button" class="soft" data-do="start-over">Start over</button><button type="button" class="quiet" data-do="close-pop">Close</button></div>`;
+    <button type="button" class="soft" data-do="rename">Change name or regime</button><a class="button soft" href="#words">Tax words explained</a><a class="button soft" href="#data">My data</a><a class="button soft" href="#investments">My investments</a><a class="button soft" href="#activity">My activity</a><a class="button soft" href="#skills">How the agent works</a><button type="button" class="soft" data-do="start-over">Start over</button><button type="button" class="quiet" data-do="close-pop">Close</button></div>`;
   d.showModal();
 }
 
 // ---------- The portal: quick entries, activity and month-end tax ----------
 const QUICK = { invest: ["I invested", "#2fe0b0", "invest"], sell: ["I sold something", "#ff9ad5", "shares"], income: ["I got income", "#ffd02f", "pay"], tax: ["I paid tax", "#6fe7e7", "taxpaid"] };
+const quickTitle = () => quick.kind === "edit" ? "Edit this purchase" : QUICK[quick.kind][0];
 let quick = null, picked = "";
 const quickTiles = () => `<div class="quick">${Object.entries(QUICK).map(([k, [t, c, i]]) => `<button type="button" data-do="quick" data-k="${k}" style="--c:${c}">${icon(i)}<b>${t}</b></button>`).join("")}</div>`;
 const quickFields = () => Portal.fields(quick.kind, quick.v, S.profile, res?.facts.vests);
@@ -370,18 +374,19 @@ function quickInput(f) {
 }
 function quickForm(focus) {
   const d = $("#pop");
-  d.innerHTML = `<form id="quick"><h2>${QUICK[quick.kind][0]}</h2><div class="grid">${quickFields().map(quickInput).join("")}</div>${quick.kind === "income" ? `<p class="note">Salary goes under <a href="#salary">Salary</a>, or upload the payslip.</p>` : ""}<p class="live" id="q-out" aria-live="polite">${quickSays()}</p><p class="need" id="q-err" role="alert"></p><div class="row"><button class="go">Save</button><button type="button" class="quiet" data-do="close-pop">Cancel</button></div></form>`;
+  d.innerHTML = `<form id="quick"><h2>${quickTitle()}</h2><div class="grid">${quickFields().map(quickInput).join("")}</div>${quick.kind === "income" ? `<p class="note">Salary goes under <a href="#salary">Salary</a>, or upload the payslip.</p>` : ""}<p class="live" id="q-out" aria-live="polite">${quickSays()}</p><p class="need" id="q-err" role="alert"></p><div class="row"><button class="go">Save</button><button type="button" class="quiet" data-do="close-pop">Cancel</button></div></form>`;
   if (!d.open) d.showModal();
   if (focus) document.getElementById(focus)?.focus();
 }
 // What this entry would do to the tax, before it is saved.
 function quickSays() {
   try {
-    const p = clone(S.profile), where = Portal.apply(p, quick.kind, quick.v, res?.facts.vests), was = S, old = res ? due() : 0;
+    const p = clone(S.profile), where = Portal.apply(p, quick.kind, quick.v, res?.facts.vests), was = S, old = res ? due() : 0, S0 = S.profile.capital_gains || [];
     let now, g;
-    S = { ...S, profile: p }; try { const old = problems.map(String); calc(); if (!res || newProblem(old)) throw new Error(error); now = due(); g = where === "capital_gains" ? Portal.events({ capital_gains: [p.capital_gains.at(-1)] }, null, rules, today())[0] : null; } finally { S = was; calc(); change = 0; }
+    S = { ...S, profile: p }; try { const old = problems.map(String); calc(); if (!res || newProblem(old)) throw new Error(error); now = due(); g = where === "capital_gains" ? Portal.events({ capital_gains: p.capital_gains.slice(S0.length) }, null, rules, today()) : []; } finally { S = was; calc(); change = 0; }
     const d = now - old;
-    return `${g ? `${esc(g.tag)} of <b>${inr(Math.abs(g.gain))}</b>. ` : ""}${quick.kind === "tax" ? "This lowers what you still have to pay." : d > 0 ? `This adds about <b>${inr(d)}</b> to your tax for the year.` : d < 0 ? `This lowers your tax for the year by about <b>${inr(-d)}</b>.` : "This does not change your tax for the year."}`;
+    const kinds = [...new Set(g.map(e => e.tag))].map(t => `${esc(t)} of <b>${inr(Math.abs(g.filter(e => e.tag === t).reduce((a, e) => a + e.gain, 0)))}</b>. `).join("");
+    return `${kinds}${quick.kind === "tax" ? "This lowers what you still have to pay." : d > 0 ? `This adds about <b>${inr(d)}</b> to your tax for the year.` : d < 0 ? `This lowers your tax for the year by about <b>${inr(-d)}</b>.` : "This does not change your tax for the year."}`;
   } catch { return ""; }
 }
 $("#pop").addEventListener("input", e => {
@@ -395,7 +400,8 @@ $("#pop").addEventListener("input", e => {
   if (k === "date") for (const f of quickFields()) { const h = $(`#q-${f.k}-h`); if (h && f.hint) h.textContent = f.hint; }
   $("#q-err").textContent = ""; $("#q-out").innerHTML = quickSays();
 });
-const newProblem = old => problems.find(x => x[0] !== "person" && !old.includes(String(x)))?.[2];
+// Compares without the entry's position, which moves when an earlier entry is sold.
+const newProblem = old => { const left = old.map(x => x.replace(/,\d+,/, ",")); return problems.find(x => { if (x[0] === "person") return false; const i = left.indexOf(`${x[0]},${x[2]}`); if (i < 0) return true; left.splice(i, 1); return false; })?.[2]; };
 function quickSave() {
   const p = clone(S.profile);
   try {
@@ -403,7 +409,7 @@ function quickSave() {
     S = { ...S, profile: p }; calc(); const bad = !res && error || newProblem(old); S = was; calc();
     if (bad) throw new Error(bad);
     remember(); S.profile = p; const day = quick.v.date; quick = null; $("#pop").close(); if (day && MONTHS.includes(day.slice(0, 7)) && day <= today()) picked = day.slice(0, 7);
-    after(); notice(where === "deductions" ? "Saved. It was added to your deductions for the year." : "Saved to your activity.", true);
+    after(); notice(where === "deductions" ? "Saved. It was added to your deductions for the year." : "Saved.", true);
   } catch (e) { $("#q-err").textContent = e.message; }
 }
 const COLOR = { Invested: "#2fe0b0", Sold: "#ff9ad5", Income: "#ffd02f", "Tax paid": "#6fe7e7" };
@@ -435,8 +441,103 @@ function startOver() {
 }
 function eraseAll() {
   if (example) DO["leave-example"]();
-  remember(); docs = []; review = null; chat = []; whatIf = {}; quick = null; picked = ""; S = { profile: {}, done: {}, name: S.name }; opened.clear(); openWhy.clear();
+  remember(); docs = []; review = null; chat = []; whatIf = {}; quick = null; sheet = null; picked = ""; S = { profile: {}, done: {}, name: S.name }; opened.clear(); openWhy.clear();
   $("#pop").close(); after(); location.hash = "you"; setTimeout(() => notice("Everything was erased. You are at step 1.", true), 60);
+}
+
+// ---------- Investments: the tracker and the Excel sheet ----------
+const ASSETS = Object.fromEntries(ASSET), KINDS = [...ASSET, ["fd", "Fixed deposit"], ["skip", "Leave this out"]];
+let sheet = null;
+const plus = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
+function putIn() {
+  const h = S.profile.holdings || [], priced = h.filter(x => x.current_value !== undefined && x.invested !== undefined);
+  return { invested: plus(h, "invested") + plus(S.profile.fixed_deposits || [], "principal"), priced: priced.length, gain: plus(priced, "current_value") - plus(priced, "invested"), all: priced.length === h.length };
+}
+const sales = () => Portal.events({ capital_gains: S.profile.capital_gains }, null, rules, today());
+function investCard() {
+  const h = Portal.groups(S.profile).length + (S.profile.fixed_deposits || []).length, w = putIn();
+  return `<section class="card tint"><h3>My investments</h3><p>${h ? `You hold ${h} investment${h > 1 ? "s" : ""}, with <b>${inr(w.invested)}</b> put in.` : "Keep all your investments in one list. You can start from your Excel sheet."}</p><div class="row"><a class="button go" href="#investments">${h ? "Open the list" : "Start my list"}</a></div></section>`;
+}
+const sheetDrop = () => `<div class="drop" id="sheet-drop"><b>Drop your investment Excel sheet here</b><label class="button go">Choose the file<input type="file" id="sheet" accept=".xlsx,.xls,.csv" class="hidden-file"></label><span class="note">Excel or CSV. It is read on this device, and you check everything before it is saved.</span></div>`;
+function holdState(l) {
+  if (missing("holdings", l.r)) return "";
+  const lt = Tax.longTermFrom(l.r.asset, l.r.buy_date, rules);
+  return lt === null ? "Always short-term" : today() >= lt ? "Long-term now" : `Long-term from ${dateName(lt)}`;
+}
+function groupRow(g) {
+  const lots = g.lots, bad = lots.map(l => l.r.buy_date ? missing("holdings", l.r) : "Add the date you bought it.").find(Boolean), states = [...new Set(lots.map(holdState))], long = lots.filter(l => holdState(l) === "Long-term now").length, sum = plus(lots.map(l => l.r), "invested"), now = lots.every(l => l.r.current_value !== undefined) ? plus(lots.map(l => l.r), "current_value") : undefined;
+  const sell = g.units ? "u" + lots[0].i : lots.length === 1 && !bad ? "h" + lots[0].i : "", name = esc(g.name);
+  const edit = l => `<button type="button" class="quiet" data-do="lot-edit" data-i="${l.i}" aria-label="Edit ${name}${l.r.buy_date ? `, bought ${dateName(l.r.buy_date)}` : ""}">${missing("holdings", l.r) ? "Complete" : "Edit"}</button>`;
+  return `<li><div><b>${name}</b><small>${esc([ASSETS[g.asset], g.units ? `${show(+g.units.toFixed(4))} unit${g.units === 1 ? "" : "s"}` : "", lots.length === 1 && lots[0].r.buy_date ? `bought ${dateName(lots[0].r.buy_date)}` : ""].filter(Boolean).join(", "))}</small>${bad ? `<small class="need">${esc(bad)}</small>` : `<small>${states.length === 1 ? states[0] : `${long} of ${lots.length} purchases are long-term now`}</small>`}</div>
+    <div class="sum"><strong>${inr(sum)}</strong>${now === undefined ? "" : `<small>Now ${inr(now)}, <span class="${now < sum ? "need" : "good"}">${now < sum ? "down" : "up"} ${inr(Math.abs(now - sum))}</span></small>`}</div>
+    <span class="row">${sell ? `<button type="button" class="soft" data-do="quick" data-k="sell" data-what="${sell}" aria-label="Sell ${name}">I sold this</button>` : ""}${lots.length === 1 ? edit(lots[0]) : ""}</span>
+    ${lots.length > 1 ? `<details data-keep="lots-${esc(Sheet.norm(g.name))}" ${keepOpen.has("lots-" + Sheet.norm(g.name)) ? "open" : ""}><summary>${lots.length} purchases</summary><ul>${lots.map(l => `<li><span>${l.r.buy_date ? dateName(l.r.buy_date) : "No date"}${l.r.units ? `, ${show(l.r.units)} units` : ""}<small>${holdState(l)}</small></span><strong>${inr(l.r.invested || 0)}</strong><span class="row">${edit(l)}${g.units || missing("holdings", l.r) ? "" : `<button type="button" class="quiet" data-do="quick" data-k="sell" data-what="h${l.i}">Sold</button>`}</span></li>`).join("")}</ul></details>` : ""}</li>`;
+}
+function investPage() {
+  const g = Portal.groups(S.profile).sort((a, b) => plus(b.lots.map(l => l.r), "invested") - plus(a.lots.map(l => l.r), "invested")), fd = S.profile.fixed_deposits || [], sold = sales(), year = sold.filter(e => e.tag && e.date >= rules.start && e.date <= rules.end), w = putIn(), any = g.length + fd.length + sold.length, vested = res ? res.facts.vests.filter(v => v.date <= today() && v.left > 0) : [];
+  if (sheet) return pageHead("Check your sheet", "Nothing is saved until you press Save.", "#2fe0b0") + sheetReview();
+  return pageHead("My investments", "What you hold, what you sold, and when each one becomes long-term.", "#2fe0b0") + (any ? "" : `<section class="card">${sheetDrop()}<p>No sheet? <button type="button" class="soft" data-do="sheet-blank">Get a blank one</button></p></section>`) +
+    `<div class="row"><button type="button" class="go" data-do="quick" data-k="invest">I invested</button><button type="button" class="go" data-do="quick" data-k="sell">I sold something</button></div>` + (any ? `<section class="card"><dl class="facts"><div><dt>You put in</dt><dd>${inr(w.invested)}</dd></div>${w.priced ? `<div><dt>${w.gain < 0 ? "Loss" : "Gain"} if you sold today</dt><dd>${inr(Math.abs(w.gain))}</dd><dd class="sub">${w.all ? "Not taxed until you sell" : `For ${w.priced} entr${w.priced > 1 ? "ies" : "y"} with a value`}</dd></div>` : ""}<div><dt>${plus(year, "gain") < 0 ? "Loss" : "Gain"} from sales this tax year</dt><dd>${inr(Math.abs(plus(year, "gain")))}</dd><dd class="sub">Counted in your tax</dd></div></dl></section>
+    <section class="card"><h3>What you hold</h3>${g.length ? `<ul class="own">${g.map(groupRow).join("")}</ul>` : `<p>Nothing here yet.</p>`}${fd.length ? `<h4>Fixed deposits</h4><ul class="own">${fd.map((f, i) => `<li><div><b>${esc(f.bank || "Fixed deposit")}</b><small>${missing("fixed_deposits", f) ? `<span class="need">${esc(missing("fixed_deposits", f))}</span>` : `${f.rate}% a year, ${f.maturity <= today() ? "matured" : "matures"} ${dateName(f.maturity)}`}</small></div><div class="sum"><strong>${inr(f.principal || 0)}</strong></div><span class="row"><a class="button quiet" href="#fd" aria-label="Edit ${esc(f.bank || "fixed deposit")}">Edit</a></span></li>`).join("")}</ul>` : ""}${vested.length ? `<p>You also hold ${show(+plus(vested, "left").toFixed(4))} vested RSU shares. <a href="#awards">See them under RSUs</a>.</p>` : ""}</section>
+    ${sold.length ? `<section class="card"><h3>What you sold</h3><ul class="own">${sold.map(e => `<li><div><b>${esc(e.title)}</b><small>${e.date ? `Sold ${dateName(e.date)}` : "No sale date"}${e.date && (e.date < rules.start || e.date > rules.end) ? ". Another tax year, so not counted now" : ""}</small>${e.tag ? `<small>${esc(e.tag)} ${inr(Math.abs(e.gain))}</small>` : `<small class="need">${esc(missing("capital_gains", S.profile.capital_gains[e.i]))}</small>`}</div><div class="sum"><strong>${inr(e.amount)}</strong></div><span class="row"><a class="button quiet" href="#sold" aria-label="Edit the sale of ${esc(e.title)}">Edit</a></span></li>`).join("")}</ul></section>` : ""}
+    <section class="card"><h3>Add from Excel</h3><p>Changed your sheet? Upload it again. Entries that are already here are not added twice, and anything marked as sold moves to your sales.</p>${sheetDrop()}<div class="row">${downloads ? `<button type="button" class="soft" data-do="sheet-out">Download my list for Excel</button>` : ""}</div></section>` : "");
+}
+async function openSheet(file) {
+  if (example) DO["leave-example"]();
+  const no = t => { sheet = null; if (page === "investments") render(); notice(t); };
+  if (!/\.(xlsx?|csv)$/i.test(file.name)) return no("Choose an Excel or CSV file.");
+  if (file.size > 15e6) return no("This file is larger than 15 MB. Keep only the investment sheet and try again.");
+  notice("Reading your sheet.");
+  try {
+    await load("lib/xlsx.full.min.js");
+    const book = /csv$/i.test(file.name) ? XLSX.read(await file.text(), { type: "string", raw: true }) : XLSX.read(await file.arrayBuffer());
+    const late = book.Workbook?.WBProps?.date1904 ? 1462 : 0;
+    const tabs = book.SheetNames.filter(n => !book.Workbook?.Sheets?.find(s => s.name === n)?.Hidden).map(n => {
+      const ws = book.Sheets[n], money = Object.keys(ws).some(k => k[0] !== "!" && ws[k].t === "n" && /\$/.test(ws[k].w || ""));
+      const t = Sheet.tab(n, XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "", blankrows: false }).slice(0, 5001), money);
+      if (late) t.map.forEach((f, i) => { if (/date|maturity/.test(f)) t.rows.forEach(r => { if (typeof r[i] === "number") r[i] += late; }); });
+      return t;
+    }).filter(t => t.rows.length && t.head.length > 1);
+    if (!tabs.length) return no("I found no table in this file. Put one investment in each row, with headings on top.");
+    if (!tabs.some(t => t.on)) tabs[0].on = true;
+    sheet = { file: file.name, tabs, types: Object.fromEntries([...(S.profile.holdings || []), ...(S.profile.capital_gains || [])].filter(h => h.name && h.asset).map(h => [Sheet.norm(h.name), h.asset])), rate: undefined };
+    sheet.ask = new Set(Sheet.items(sheet).names.filter(n => !n.asset && !sheet.types[n.key]).map(n => n.key));
+    notice("");
+    if (page === "investments") render(true); else location.hash = "investments";
+  } catch (e) { no(/password|encrypt/i.test(e.message) ? "This file has a password. Remove the password in Excel and try again." : "I could not read this file. Save it again as .xlsx and retry."); }
+}
+function sheetInput(t) {
+  const [k, i, j] = t.dataset.sheet.split(".");
+  if (k === "on") sheet.tabs[i].on = t.checked;
+  if (k === "map") { const m = sheet.tabs[i].map; if (t.value && m.includes(t.value)) m[m.indexOf(t.value)] = ""; m[j] = t.value; }
+  if (k === "money") sheet.tabs[i].foreign = t.value === "other";
+  if (k === "rate") sheet.rate = readNumber(t);
+  if (k === "type") sheet.types[i] = t.value;
+  if (k === "on" || k === "map" || k === "money") Sheet.items(sheet).names.forEach(n => { if (!n.asset && !sheet.types[n.key]) sheet.ask.add(n.key); });
+  setTimeout(render);
+}
+function sheetReview() {
+  const x = Sheet.items(sheet), trial = clone(S.profile), n = Sheet.merge(trial, clone({ held: x.held, sold: x.sold, fds: x.fds })), open = x.names.filter(a => sheet.ask.has(a.key)), rest = x.names.filter(a => !sheet.ask.has(a.key)), todo = open.filter(a => !sheet.types[a.key]).length;
+  const said = (k, l) => l.filter(r => missing(k, r) && !(todo && !r.asset)).length, bad = said("holdings", x.held) + said("capital_gains", x.sold) + said("fixed_deposits", x.fds), total = x.held.length + x.sold.length + x.fds.length;
+  const kind = a => `<div class="field"><label for="st-${a.key.replaceAll(" ", "-")}">${esc(a.name)}</label><select id="st-${a.key.replaceAll(" ", "-")}" data-sheet="type.${esc(a.key)}"><option value="">Choose</option>${KINDS.map(([k, t]) => `<option value="${k}" ${k === (sheet.types[a.key] ?? a.asset) ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+  const rows = [...x.held.map(r => [r, "Hold", r.name, r.buy_date, r.units, r.invested, "", "holdings"]), ...x.sold.map(r => [r, "Sold", r.name, r.buy_date, r.units, r.cost, r.sell_date ? `${dateName(r.sell_date)}, ${inr(r.sale_value || 0)}` : "", "capital_gains"]), ...x.fds.map(r => [r, "FD", r.bank, r.start, "", r.principal, "", "fixed_deposits"])];
+  const cols = t => { const i = sheet.tabs.indexOf(t); return `<div class="cols">${t.head.map((h, j) => { const eg = t.rows.find(r => r[j] !== "" && r[j] !== undefined)?.[j]; return h || eg !== undefined ? `<div class="field"><label for="sm-${i}-${j}">${esc(h || `Column ${j + 1}`)}</label><select id="sm-${i}-${j}" data-sheet="map.${i}.${j}"><option value="">Not used</option>${Object.entries(Sheet.FIELD).map(([k, l]) => `<option value="${k}" ${t.map[j] === k ? "selected" : ""}>${l}</option>`).join("")}</select>${eg !== undefined ? `<small>Example: ${esc(String(/date|maturity/.test(t.map[j]) && Sheet.date(eg) ? dateName(Sheet.date(eg)) : eg).slice(0, 40))}</small>` : ""}</div>` : ""; }).join("")}</div>`; };
+  const used = sheet.tabs.filter(t => t.on), lost = used.some(t => !t.map.includes("name")) || !total;
+  return `<section class="card"><h3>${esc(sheet.file)}</h3>${total ? `<dl class="facts"><div><dt>You hold</dt><dd>${x.held.length + x.fds.length}</dd><dd class="sub">${inr(plus(x.held, "invested") + plus(x.fds, "principal"))} put in</dd></div><div><dt>You sold</dt><dd>${x.sold.length}</dd><dd class="sub">${inr(plus(x.sold, "sale_value"))} received</dd></div>${n.same ? `<div><dt>Already in your list</dt><dd>${n.same}</dd><dd class="sub">Not added again</dd></div>` : ""}</dl>` : `<p class="need">I found no investments with this setup. Choose what each column means below.</p>`}
+      ${bad ? `<p><b>${bad} ${bad > 1 ? "entries miss" : "entry misses"} a detail</b>, such as the purchase date. You can save now and complete ${bad > 1 ? "them" : "it"} in the list.</p>` : ""}<p class="note">Leave out shares you got from your company as RSUs. Those are tracked under RSUs.</p></section>
+    ${sheet.tabs.length > 1 ? `<section class="card"><h3>Which sheets should I use?</h3>${sheet.tabs.map((t, i) => `<label class="tick"><input type="checkbox" id="so-${i}" data-sheet="on.${i}" ${t.on ? "checked" : ""}>${esc(t.name)} (${t.rows.length} row${t.rows.length > 1 ? "s" : ""})</label>`).join("")}</section>` : ""}
+    ${used.map(t => { const i = sheet.tabs.indexOf(t); return `<section class="card"><details data-keep="cols-${i}" ${lost || keepOpen.has("cols-" + i) ? "open" : ""}><summary>What the columns mean${sheet.tabs.length > 1 ? `: ${esc(t.name)}` : ""}</summary>${cols(t)}</details>${t.foreign || t.map.includes("currency") ? `<div class="grid"><div class="field"><label for="sc-${i}">Amounts are in</label><select id="sc-${i}" data-sheet="money.${i}"><option value="inr">Rupees</option><option value="other" selected>Dollars or another currency</option></select></div><div class="field"><label for="sr-${i}">Rupees for 1 dollar</label><input id="sr-${i}" data-sheet="rate" inputmode="decimal" autocomplete="off" value="${esc(show(sheet.rate))}"><small>One rate is used for all rows without their own rate. For an exact gain, correct the rupee amounts of any sale later.</small></div></div>` : ""}</section>`; }).join("")}
+    ${open.length ? `<section class="card warn"><h3>What are these?</h3><p>The tax depends on the type, and the sheet does not say it clearly.</p>${open.length > 3 ? `<div class="row"><select id="sheet-every" aria-label="Type for all of these"><option value="">Choose one type for all</option>${KINDS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select><button type="button" class="soft" data-do="sheet-all">Use for all</button></div>` : ""}<div class="cols">${open.map(kind).join("")}</div></section>` : ""}
+    ${rest.length ? `<section class="card"><details data-keep="kinds" ${keepOpen.has("kinds") ? "open" : ""}><summary>Types I recognised (${rest.length})</summary><div class="cols">${rest.map(kind).join("")}</div></details></section>` : ""}
+    ${total ? `<section class="card"><h3>What will be added</h3><div class="wide">${table(["", "Name", "Type", "Bought", ">Units", ">Paid", "Sold"], rows.slice(0, 200).map(([r, a, name, day, units, paid, sold]) => [a, esc(name), esc(a === "FD" ? "Fixed deposit" : ASSETS[r.asset] || "Choose above"), day ? dateName(day) : `<span class="need">Missing</span>`, units ? show(units) : "", paid === undefined ? `<span class="need">Missing</span>` : inr(paid), sold]))}</div>${rows.length > 200 ? `<p class="note">The first 200 of ${rows.length} are shown. All will be saved.</p>` : ""}</section>` : ""}
+    ${x.left.length ? `<section class="card"><details data-keep="left" ${keepOpen.has("left") ? "open" : ""}><summary>${x.left.length} row${x.left.length > 1 ? "s" : ""} not added</summary><p>PPF, NPS and insurance belong under <a href="#deductions">Savings</a>. The app cannot track crypto here; add its gain under I got income.</p><ul>${x.left.slice(0, 50).map(l => `<li>${esc(l.name)}: ${esc(l.why)}</li>`).join("")}</ul></details></section>` : ""}
+    <div class="row"><button type="button" class="go" data-do="sheet-save" ${total && !todo && !x.needRate ? "" : "disabled"}>Save to my investments</button><button type="button" class="quiet" data-do="sheet-close">Cancel</button></div>${todo ? `<p class="need">Choose a type for ${todo} investment${todo > 1 ? "s" : ""} first.</p>` : x.needRate ? `<p class="need">Enter the rupees for 1 dollar first.</p>` : ""}`;
+}
+function saveSheet() {
+  const x = Sheet.items(sheet), p = clone(S.profile), n = Sheet.merge(p, clone({ held: x.held, sold: x.sold, fds: x.fds }));
+  remember(); S.profile = p; sheet = null; changed(); render(true);
+  const add = n.held + n.fds;
+  notice(`${add} investment${add === 1 ? "" : "s"} and ${n.sold} sale${n.sold === 1 ? "" : "s"} added.${n.same ? ` ${n.same} ${n.same > 1 ? "were" : "was"} already here.` : ""}`, true);
 }
 
 // ---------- Screens ----------
@@ -512,9 +613,10 @@ const SCREEN = {
   portal() {
     const n = QS.filter(answered).length, open = nextOpen(), name = callName();
     return `<section class="welcome"><div><h1>${name ? `Hi ${esc(name)}, w` : "W"}hat's new?</h1><p>Add things when they happen. Your tax updates by itself, for every month and for the year.</p><div class="row"><a class="button go" href="#documents">Upload a payslip</a><a class="button white" href="#result">See my tax</a></div>${exampleNote()}</div>${quickTiles()}</section>
-      ${checksBrief()}${monthCard()}<section class="card"><h3>Your activity</h3>${activity(8)}</section>
+      ${checksBrief()}${monthCard()}${investCard()}<section class="card"><h3>Your activity</h3>${activity(8)}</section>
       <section class="card"><h3>Your details</h3><p>${n} of ${QS.length} questions answered.</p><ol class="map wide">${STEPS.map(s => `<li style="--c:${s.c}"><a href="#${s.qs[0].id}">${icon(s.id)}<b>${s.name}</b><span>${s.qs.some(trouble) ? "Needs a look" : stepDone(s) ? "Done" : `${s.qs.filter(answered).length} of ${s.qs.length}`}</span></a></li>`).join("")}</ol><div class="row">${open ? `<a class="button go" href="#${open.id}">Continue the questions</a>` : ""}<button type="button" class="quiet" data-do="start-over">Start over</button></div></section>`;
   },
+  investments: investPage,
   activity: () => pageHead("Your activity", "Everything you invested, sold, earned and paid.", "#2fe0b0") + quickTiles() + `<section class="card">${activity(1e4)}</section>`,
   result() {
     if (!anyData()) return pageHead("Your result", "") + priorCard() + empty();
@@ -559,7 +661,7 @@ function render(focus) {
   if (focus) { view.focus({ preventScroll: true }); scrollTo(0, 0); } else if (active) document.getElementById(active)?.focus({ preventScroll: true });
 }
 let shown = false;
-const MOVED = { summary: "result", interest: "fd", investments: "sold", house: "rent", steps: "you" };
+const MOVED = { summary: "result", interest: "fd", house: "rent", steps: "you" };
 function route() { let h = location.hash.slice(1); h = MOVED[h] || h; page = SCREEN[h] || QS.some(q => q.id === h) ? h : "home"; if ($("#pop").open && $("#pop .menu, #quick")) $("#pop").close(); if ($("#notice").dataset.kind !== "load") notice(""); change = 0; render(shown); shown = true; }
 
 // ---------- Reading what is typed ----------
@@ -613,6 +715,8 @@ function onInput(e) {
 view.addEventListener("input", onInput);
 view.addEventListener("change", e => {
   const t = e.target;
+  if (t.id === "sheet") { const f = t.files[0]; t.value = ""; if (f) openSheet(f); return; }
+  if (t.dataset.sheet) return sheetInput(t);
   if (t.id === "file") { [...t.files].forEach(f => readDoc(f)); t.value = ""; }
   if (t.id === "restore" && t.files[0]) t.files[0].text().then(x => { const d = JSON.parse(x); if (!isObj(d.profile)) throw 0; const p = checked(d.profile); remember(); example = false; S = { profile: p, done: migrate(isObj(d.done) ? d.done : {}), name: String(d.name || S.name || "").slice(0, 40), auto: Slips.tidy(d.auto) }; changed(); render(); notice("Your copy was restored.", true); }).catch(() => notice("That file is not a copy made by this app, or it is damaged. Nothing was changed."));
   if (t.dataset.t === "num" && t.getAttribute("aria-invalid") !== "true") t.value = show(readNumber(t), "plain" in t.dataset);
@@ -623,7 +727,7 @@ view.addEventListener("change", e => {
 view.addEventListener("toggle", e => { const k = e.target.dataset?.keep; if (k) keepOpen[e.target.open ? "add" : "delete"](k); }, true);
 view.addEventListener("submit", e => { e.preventDefault(); const t = $("#ask-text"); const q = t.value.trim(); if (q) { t.value = ""; ask(q); } });
 view.addEventListener("keydown", e => { if (e.target.id === "ask-text" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
-for (const n of ["dragover", "dragleave", "drop"]) view.addEventListener(n, e => { const z = e.target.closest("#drop"); if (!z) return; e.preventDefault(); z.classList.toggle("on", n === "dragover"); if (n === "drop") [...e.dataTransfer.files].forEach(f => readDoc(f)); });
+for (const n of ["dragover", "dragleave", "drop"]) view.addEventListener(n, e => { const z = e.target.closest("#drop,#sheet-drop"); if (!z) return; e.preventDefault(); z.classList.toggle("on", n === "dragover"); if (n === "drop") { if (z.id === "sheet-drop") { if (e.dataTransfer.files[0]) openSheet(e.dataTransfer.files[0]); } else [...e.dataTransfer.files].forEach(f => readDoc(f)); } });
 
 const DO = {
   why(d) { const on = !openWhy.has(d.id); openWhy[on ? "add" : "delete"](d.id); document.querySelectorAll(`[data-do=why][data-id="${d.id}"]`).forEach(b => b.setAttribute("aria-expanded", on)); $(`#why-${d.id}`).hidden = !on; },
@@ -657,7 +761,13 @@ const DO = {
   "copy-adp"() { copy(Tax.adpRows(res).map(r => `${r.section}: ${typeof r.enter === "number" ? inr(r.enter) : r.enter}`).join("\n")); },
   "start-over": startOver,
   again() { $("#pop").close(); if (location.hash === "#you") render(true); else location.hash = "you"; },
-  quick(d) { quick = { kind: d.k, v: { date: today() } }; quickForm(); },
+  quick(d) { quick = { kind: d.k, v: { date: today(), what: d.what } }; quickForm(); },
+  "lot-edit"(d) { quick = { kind: "edit", v: { i: +d.i, ...S.profile.holdings[d.i] } }; quickForm(); },
+  "sheet-save": saveSheet,
+  "sheet-close"() { sheet = null; render(); },
+  "sheet-all"(d) { const a = $("#sheet-every").value; if (a) { Sheet.items(sheet).names.filter(n => sheet.ask.has(n.key)).forEach(n => sheet.types[n.key] = a); render(); } },
+  "sheet-blank": () => offer("my-investments.csv", Sheet.csv({}, String), "text/csv"),
+  "sheet-out": () => offer("my-investments.csv", Sheet.csv(S.profile, a => ASSETS[a] || ""), "text/csv"),
   month(d) { picked = d.m; render(); },
   "log-remove"(d) { remember(); const l = S.profile[d.k], sold = d.k === "capital_gains"; l.splice(+d.i, 1); if (!l.length) delete S.profile[d.k]; after(); notice(sold ? "Sale deleted. If you still own it, add it again with I invested." : "Entry deleted.", true); },
   lookup: lookUp,

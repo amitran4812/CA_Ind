@@ -13,7 +13,7 @@ SKILLS = ROOT / ".claude/skills"
 def main():
     out = Path(sys.argv[1])
     (out / "skills").mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "app.css", "app.js", "questions.js", "upload.js", "portal.js", "engine.js"):
+    for name in ("index.html", "app.css", "app.js", "questions.js", "upload.js", "portal.js", "sheet.js", "engine.js"):
         shutil.copy(ROOT / "app" / name, out / name)
     shutil.copytree(ROOT / "app/lib", out / "lib", ignore=shutil.ignore_patterns("*.md"), dirs_exist_ok=True)
     shutil.copy(ROOT / "tax_engine/rules/2026-27.json", out / "rules-2026-27.json")

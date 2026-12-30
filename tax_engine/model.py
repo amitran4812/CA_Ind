@@ -29,9 +29,9 @@ KEYS = {
     "other_income": "type amount date tds note",
     "fixed_deposits": "bank principal rate start maturity compounding tds",
     "house_properties": "name type rent municipal_tax interest",
-    "capital_gains": "name asset buy_date sell_date cost sale_value expenses stt_paid fmv_31jan2018 "
+    "capital_gains": "name asset buy_date sell_date units cost sale_value expenses stt_paid fmv_31jan2018 "
                      "indexed_cost exemption",
-    "holdings": "name asset buy_date invested current_value",
+    "holdings": "name asset buy_date units invested current_value",
     "losses_brought_forward": "short_term long_term house_property",
     "deductions": "s123_80c nps_own_80ccd1b health_self_80d health_parents_80d parents_senior "
                   "education_loan_80e donations_80g_eligible disability_80u_80dd disease_80ddb other_old_regime",
